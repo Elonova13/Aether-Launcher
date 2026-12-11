@@ -1,0 +1,2012 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <title>Aether Launcher</title>
+  <style>
+    :root {
+      --bg-base: #0d1015;
+      --bg-sidebar: #11151c;
+      --bg-surface: #161b24;
+      --bg-elevated: #1d2430;
+      --border: #252e3d;
+      --border-focus: #388bfd;
+      --text-primary: #eef2f7;
+      --text-secondary: #8b97ab;
+      --text-muted: #5b667a;
+      --accent: #10b981;
+      --accent-hover: #059669;
+      --accent-ms: #2563eb;
+      --accent-ms-hover: #1d4ed8;
+      --danger: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg-base);
+      color: var(--text-primary);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    /* Özel Üst Başlık Çubuğu */
+    .titlebar {
+      height: 38px;
+      background: #0a0c10;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px 0 16px;
+      -webkit-app-region: drag;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.4px;
+      color: var(--text-secondary);
+    }
+
+    .brand-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
+      background: var(--accent);
+    }
+
+    .window-controls {
+      display: flex;
+      gap: 4px;
+      -webkit-app-region: no-drag;
+    }
+
+    .win-btn {
+      width: 30px;
+      height: 26px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      border-radius: 5px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      transition: background-color 0.12s, color 0.12s;
+    }
+
+    .win-btn:hover {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+    }
+
+    .win-btn.close:hover {
+      background: var(--danger);
+      color: #fff;
+    }
+
+    .update-overlay {
+      position: fixed;
+      inset: 38px 0 0;
+      z-index: 999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(8, 10, 14, 0.94);
+      padding: 24px;
+    }
+
+    .update-overlay[hidden] {
+      display: none;
+    }
+
+    .update-card {
+      width: min(460px, 100%);
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .update-card h2 {
+      font-size: 18px;
+      margin-bottom: 8px;
+    }
+
+    .update-card p {
+      color: var(--text-secondary);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .update-progress-track {
+      height: 8px;
+      margin: 18px 0 8px;
+      overflow: hidden;
+      background: var(--bg-base);
+      border-radius: 8px;
+    }
+
+    .update-progress-fill {
+      width: 0;
+      height: 100%;
+      background: var(--accent);
+      transition: width 0.2s ease;
+    }
+
+    .update-percent {
+      min-height: 16px;
+      color: var(--text-muted);
+      font-size: 11px;
+    }
+
+    .update-continue {
+      margin-top: 16px;
+    }
+
+    .update-actions {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 18px;
+    }
+
+    .update-actions[hidden] {
+      display: none;
+    }
+
+    /* Ana Düzen */
+    .workspace {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+
+    /* Sol Menü */
+    .sidebar {
+      width: 220px;
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
+      padding: 16px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .nav-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .nav-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--text-muted);
+      padding: 0 10px 6px;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 7px;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-secondary);
+      font-size: 13.5px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+      transition: background-color 0.12s, color 0.12s;
+    }
+
+    .nav-item:hover {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+    }
+
+    .nav-item.active {
+      background: var(--bg-elevated);
+      border-color: var(--border);
+      color: var(--text-primary);
+    }
+
+    .nav-item svg {
+      width: 16px;
+      height: 16px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+    }
+
+    /* Hesap Kartı (Sol Alt) */
+    .account-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .account-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .avatar-box {
+      width: 34px;
+      height: 34px;
+      border-radius: 6px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .account-meta {
+      overflow: hidden;
+    }
+
+    .account-name {
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .account-type {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .ms-btn {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: none;
+      background: var(--accent-ms);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.12s;
+    }
+
+    .ms-btn:hover {
+      background: var(--accent-ms-hover);
+    }
+
+    /* İçerik Alanı */
+    .main-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .tab-view {
+      display: none;
+      flex: 1;
+      padding: 22px 26px;
+      overflow-y: auto;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .tab-view.active {
+      display: flex;
+    }
+
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .section-title {
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .section-sub {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    /* Kartlar ve Formlar */
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .field label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    input[type="text"], input[type="number"], select {
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      padding: 9px 12px;
+      border-radius: 6px;
+      font-size: 13.5px;
+      outline: none;
+      transition: border-color 0.12s;
+    }
+
+    select {
+      width: 100%;
+    }
+
+    input:focus {
+      border-color: var(--border-focus);
+    }
+
+    /* Segmentli Seçici */
+    .segmented {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 3px;
+      gap: 4px;
+    }
+
+    .segmented-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 3px;
+      gap: 4px;
+    }
+
+    .seg-btn {
+      padding: 8px 12px;
+      border: none;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.12s, color 0.12s;
+    }
+
+    .seg-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .seg-btn.active {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Forge Dosya Satırı */
+    .forge-picker {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-base);
+      border: 1px dashed var(--border);
+      border-radius: 7px;
+      padding: 10px 14px;
+    }
+
+    .forge-picker.active {
+      display: flex;
+    }
+
+    .forge-picker span {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    /* Toggle Switch */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 40px;
+      height: 22px;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      transition: 0.15s;
+    }
+
+    .slider::before {
+      content: "";
+      position: absolute;
+      height: 16px;
+      width: 16px;
+      left: 2px;
+      bottom: 2px;
+      background: var(--text-secondary);
+      border-radius: 50%;
+      transition: 0.15s;
+    }
+
+    .switch input:checked + .slider {
+      background: rgba(16, 185, 129, 0.2);
+      border-color: var(--accent);
+    }
+
+    .switch input:checked + .slider::before {
+      transform: translateX(18px);
+      background: var(--accent);
+    }
+
+    /* Modrinth Arama & Liste */
+    .search-bar {
+      display: flex;
+      gap: 8px;
+    }
+
+    .search-bar input {
+      flex: 1;
+    }
+
+    .filter-pill {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      padding: 5px 10px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .mod-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .mod-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      padding: 10px 14px;
+      border-radius: 8px;
+    }
+
+    .texture-panel {
+      min-width: 0;
+    }
+
+    .texture-preview {
+      width: 96px;
+      height: 96px;
+      object-fit: contain;
+      align-self: flex-start;
+      padding: 8px;
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      image-rendering: pixelated;
+    }
+
+    .texture-preview.cape-preview {
+      width: 128px;
+      height: 80px;
+    }
+
+    .texture-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .texture-file {
+      width: 100%;
+      color: var(--text-secondary);
+      font-size: 12px;
+    }
+
+    .mod-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .mod-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 7px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      object-fit: cover;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      color: var(--accent);
+      font-size: 14px;
+    }
+
+    .mod-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .mod-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .mod-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mod-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .mod-desc {
+      font-size: 12px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+
+    .mod-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      padding: 10px 14px;
+      border-radius: 7px;
+      font-size: 13px;
+    }
+
+    .mod-item.disabled {
+      opacity: 0.55;
+    }
+
+    .install-btn {
+      background: var(--accent);
+      border: none;
+      color: #052e16;
+      padding: 7px 14px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 0.12s;
+    }
+
+    .install-btn:hover {
+      background: var(--accent-hover);
+      color: #ecfdf5;
+    }
+
+    .install-btn:disabled {
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      cursor: default;
+    }
+
+    .secondary-btn {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      padding: 8px 13px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.12s;
+    }
+
+    .secondary-btn:hover {
+      background: #262f3f;
+    }
+
+    .secondary-btn:disabled,
+    .danger-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .danger-btn {
+      background: transparent;
+      border: 1px solid #3f2226;
+      color: #f87171;
+      padding: 7px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .danger-btn:hover {
+      background: rgba(239, 68, 68, 0.15);
+    }
+
+    /* Konsol */
+    #console {
+      flex: 1;
+      min-height: 220px;
+      background: #080a0e;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-family: 'Cascadia Code', Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.55;
+      color: #a7f3d0;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      user-select: text;
+    }
+
+    /* Alt Başlatma Çubuğu */
+    .launch-bar {
+      height: 74px;
+      background: var(--bg-sidebar);
+      border-top: 1px solid var(--border);
+      padding: 0 26px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .status-block {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .status-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      background: var(--bg-base);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.2s ease;
+    }
+
+    .play-btn {
+      min-width: 170px;
+      height: 44px;
+      border: none;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #052e16;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      cursor: pointer;
+      transition: background-color 0.12s, transform 0.08s;
+    }
+
+    .play-btn:hover {
+      background: var(--accent-hover);
+      color: #ecfdf5;
+    }
+
+    .play-btn:active {
+      transform: scale(0.98);
+    }
+
+    .play-btn:disabled {
+      background: var(--bg-elevated);
+      color: var(--text-muted);
+      cursor: not-allowed;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #283244;
+      border-radius: 3px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Üst Başlık Çubuğu -->
+  <div class="titlebar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>AETHER LAUNCHER</span>
+    </div>
+    <div class="window-controls">
+      <button class="win-btn" id="minBtn" title="Küçült">&#8211;</button>
+      <button class="win-btn close" id="closeBtn" title="Kapat">&#10005;</button>
+    </div>
+  </div>
+
+  <div class="update-overlay" id="updateOverlay" hidden>
+    <div class="update-card">
+      <h2 id="updateTitle">Aether Launcher güncelleniyor</h2>
+      <p id="updateMessage">Güncellemeler kontrol ediliyor...</p>
+      <div class="update-progress-track" id="updateProgressTrack" hidden>
+        <div class="update-progress-fill" id="updateProgressFill"></div>
+      </div>
+      <div class="update-percent" id="updatePercent" hidden></div>
+      <div class="update-actions" id="updateActions" hidden>
+        <button class="install-btn" id="updateNowBtn" hidden>Şimdi güncelle</button>
+        <button class="secondary-btn" id="deferUpdateBtn" hidden>Daha sonra</button>
+      </div>
+      <button class="secondary-btn update-continue" id="continueWithoutUpdateBtn" hidden>Normal devam et</button>
+    </div>
+  </div>
+
+  <div class="workspace">
+    <!-- Sol Menü -->
+    <aside class="sidebar">
+      <div class="nav-group">
+        <div class="nav-label">Menü</div>
+        <button class="nav-item active" data-tab="playTab">
+          <svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+          Oyna
+        </button>
+        <button class="nav-item" data-tab="modsTab">
+          <svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>
+          Modlar
+        </button>
+        <button class="nav-item" data-tab="resourcepacksTab">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M3 15l5-5 4 4 3-3 6 6"></path><circle cx="8.5" cy="8.5" r="1.5"></circle></svg>
+          Kaynak Paketleri
+        </button>
+        <button class="nav-item" data-tab="customizationTab">
+          <svg viewBox="0 0 24 24"><path d="M20 7l-4-3-2 2h-4L8 4 4 7l3 4v9h10v-9l3-4z"></path><path d="M9 6l3 3 3-3"></path></svg>
+          Özelleştirme
+        </button>
+        <button class="nav-item" data-tab="consoleTab">
+          <svg viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
+          Konsol & Loglar
+        </button>
+      </div>
+
+      <!-- Hesap Kartı -->
+      <div class="account-card">
+        <div class="account-row">
+          <div class="avatar-box" id="avatarInitial">E</div>
+          <div class="account-meta">
+            <div class="account-name" id="accountName">Elonova</div>
+            <div class="account-type" id="accountType">Çevrimdışı Profil</div>
+          </div>
+        </div>
+        <button class="ms-btn" id="loginBtn">Microsoft ile Bağlan</button>
+      </div>
+    </aside>
+
+    <!-- İçerik Alanı -->
+    <main class="main-area">
+
+      <!-- 1. OYNA SEKMESİ -->
+      <section class="tab-view active" id="playTab">
+        <div class="section-header">
+          <div>
+            <div class="section-title">Başlatma Yapılandırması</div>
+            <div class="section-sub">Oyun sürümü, mod yükleyici ve bellek tahsisini ayarla.</div>
+          </div>
+          <button class="secondary-btn" id="openRootBtn">Oyun Klasörünü Aç</button>
+        </div>
+
+        <div class="panel">
+          <div class="grid-2">
+            <div class="field">
+              <label for="instanceSelect">Aktif Instance</label>
+              <select id="instanceSelect"></select>
+            </div>
+            <div class="field">
+              <label for="newInstanceName">Yeni Instance Oluştur</label>
+              <div class="search-bar">
+                <input type="text" id="newInstanceName" maxlength="32" placeholder="Örn: Survival 1.21">
+                <button class="secondary-btn" id="createInstanceBtn">Oluştur</button>
+              </div>
+            </div>
+          </div>
+          <div style="font-size: 12px; color: var(--text-secondary);">Her instance'ın Minecraft dosyaları, modları ve kaynak paketleri ayrıdır.</div>
+        </div>
+
+        <div class="panel">
+          <div class="field">
+            <label>Mod Yükleyici (Modloader)</label>
+            <div class="segmented" id="loaderGroup">
+              <button class="seg-btn active" data-loader="vanilla">Vanilla</button>
+              <button class="seg-btn" data-loader="fabric">Fabric</button>
+              <button class="seg-btn" data-loader="forge">Forge</button>
+            </div>
+          </div>
+
+          <div class="forge-picker" id="forgeRow">
+            <span id="forgeFileLabel">Resmi Forge installer (.jar) dosyasını seçin</span>
+            <input type="file" id="forgeJarInput" accept=".jar" style="font-size: 12px;">
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="versionInput">Minecraft Sürümü</label>
+              <select id="versionInput" aria-label="Minecraft sürümü">
+                <option value="1.21.4" selected>1.21.4</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="ramInput">Maksimum RAM (GB)</label>
+              <input type="number" id="ramInput" value="8" min="2" max="32">
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="toggle-row">
+            <div>
+              <div style="font-size: 13.5px; font-weight: 600;">Çevrimdışı Oturum (Offline Mode)</div>
+              <div style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">Microsoft doğrulaması olmadan yerel kullanıcı adıyla başlatır.</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="offlineCheck" checked>
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="field" id="offlineNameField">
+            <label for="offlineUserInput">Çevrimdışı Oyuncu Adı</label>
+            <input type="text" id="offlineUserInput" value="Elonova" maxlength="16" placeholder="Kullanıcı adı">
+          </div>
+        </div>
+
+      </section>
+
+      <!-- 2. MODLAR SEKMESİ -->
+      <section class="tab-view" id="modsTab">
+        <div class="section-header">
+          <div>
+            <div class="section-title">Mod Merkezi</div>
+            <div class="section-sub">Modrinth üzerinden mod kur veya yüklü modlarını yönet.</div>
+          </div>
+          <div style="display: flex; gap: 8px;">
+            <button class="secondary-btn" id="openModsBtn">Mods Klasörünü Aç</button>
+          </div>
+        </div>
+
+        <div class="segmented-2">
+          <button class="seg-btn active" data-subtab="modrinthView">Modrinth'ten İndir</button>
+          <button class="seg-btn" data-subtab="installedView">Yüklü Modlar</button>
+        </div>
+
+        <!-- Alt Sekme 1: Modrinth Arama & İndirme -->
+        <div class="panel" id="modrinthView" style="flex: 1; min-height: 0;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+            <div class="search-bar" style="flex: 1;">
+              <input type="text" id="modSearchInput" placeholder="Mod ara (örn: Sodium, Iris, Lithium, Mod Menu)...">
+              <button class="secondary-btn" id="modSearchBtn">Ara</button>
+            </div>
+            <div class="filter-pill" id="modFilterBadge">Hedef: 1.21.4 • Fabric</div>
+          </div>
+
+          <div class="mod-list" id="modrinthResults" style="flex: 1;">
+            <div style="color: var(--text-secondary); font-size: 13px;">Popüler modlar yükleniyor...</div>
+          </div>
+        </div>
+
+        <!-- Alt Sekme 2: Yüklü Modlar -->
+        <div class="panel" id="installedView" style="display: none; flex: 1; min-height: 0;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-size: 12.5px; color: var(--text-secondary);"><code>.my-custom-mc/mods</code> dizinindeki dosyalar</span>
+            <button class="secondary-btn" id="refreshModsBtn">Listeyi Yenile</button>
+          </div>
+          <div class="mod-list" id="modList" style="flex: 1;"></div>
+        </div>
+      </section>
+
+      <!-- 3. KAYNAK PAKETLERİ SEKMESİ -->
+      <section class="tab-view" id="resourcepacksTab">
+        <div class="section-header">
+          <div>
+            <div class="section-title">Kaynak Paketleri</div>
+            <div class="section-sub">Modrinth'ten indir; sonra Minecraft Ayarları → Kaynak Paketleri bölümünden etkinleştir.</div>
+          </div>
+          <button class="secondary-btn" id="openResourcePacksBtn">Paketler Klasörünü Aç</button>
+        </div>
+
+        <div class="segmented-2">
+          <button class="seg-btn active" data-pack-subtab="packSearchView">Modrinth'ten İndir</button>
+          <button class="seg-btn" data-pack-subtab="installedPacksView">Yüklü Paketler</button>
+        </div>
+
+        <div class="panel" id="packSearchView" style="flex: 1; min-height: 0;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+            <div class="search-bar" style="flex: 1;">
+              <input type="text" id="packSearchInput" placeholder="Kaynak paketi ara (örn: Faithful, Fresh Animations)...">
+              <button class="secondary-btn" id="packSearchBtn">Ara</button>
+            </div>
+            <div class="filter-pill" id="packFilterBadge">Hedef: 1.21.4</div>
+          </div>
+          <div class="mod-list" id="packResults" style="flex: 1;">
+            <div style="color: var(--text-secondary); font-size: 13px;">Popüler kaynak paketleri yükleniyor...</div>
+          </div>
+        </div>
+
+        <div class="panel" id="installedPacksView" style="display: none; flex: 1; min-height: 0;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-size: 12.5px; color: var(--text-secondary);"><code>.my-custom-mc/resourcepacks</code> dizinindeki .zip dosyaları</span>
+            <button class="secondary-btn" id="refreshPacksBtn">Listeyi Yenile</button>
+          </div>
+          <div class="mod-list" id="packList" style="flex: 1;"></div>
+        </div>
+      </section>
+
+      <section class="tab-view" id="customizationTab">
+        <div class="section-header">
+          <div>
+            <div class="section-title">Özelleştirme</div>
+            <div class="section-sub" id="customizationPlayer">Aktif oyuncu için skin ve cape ayarla.</div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div style="font-size: 12.5px; color: var(--text-secondary); line-height: 1.6;">
+            Skin ve cape PNG dosyalarını Microsoft hesabı olmadan da çevrimdışı profiline uygulayabilirsin. Yerel görünüm yalnızca bu istemcide kullanılır.
+          </div>
+          <div id="customizationNotice" style="font-size: 12px; color: var(--text-muted);"></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="panel texture-panel">
+            <div>
+              <div style="font-size: 14px; font-weight: 600;">Skin</div>
+              <div class="section-sub">64x64 veya klasik 64x32 PNG</div>
+            </div>
+            <img class="texture-preview" id="skinPreview" alt="Seçili skin önizlemesi" hidden>
+            <input class="texture-file" type="file" id="skinFile" accept="image/png,.png">
+            <div class="texture-actions">
+              <button class="secondary-btn" id="applySkinBtn">Skin'i Uygula</button>
+              <button class="danger-btn" id="removeSkinBtn">Kaldır</button>
+            </div>
+          </div>
+
+          <div class="panel texture-panel">
+            <div>
+              <div style="font-size: 14px; font-weight: 600;">Cape</div>
+              <div class="section-sub">64x32 PNG</div>
+            </div>
+            <img class="texture-preview cape-preview" id="capePreview" alt="Seçili cape önizlemesi" hidden>
+            <input class="texture-file" type="file" id="capeFile" accept="image/png,.png">
+            <div class="texture-actions">
+              <button class="secondary-btn" id="applyCapeBtn">Cape'i Uygula</button>
+              <button class="danger-btn" id="removeCapeBtn">Kaldır</button>
+            </div>
+          </div>
+        </div>
+        <div id="customizationStatus" style="font-size: 12px; color: var(--text-secondary);"></div>
+      </section>
+
+      <!-- 5. KONSOL SEKMESİ -->
+      <section class="tab-view" id="consoleTab">
+        <div class="section-header">
+          <div>
+            <div class="section-title">Canlı İstemci Konsolu</div>
+            <div class="section-sub">JVM argümanları, indirme durumu ve oyun logları.</div>
+          </div>
+          <button class="secondary-btn" id="clearBtn">Konsolu Temizle</button>
+        </div>
+
+        <div id="console"></div>
+      </section>
+
+      <!-- Sabit Alt Başlatma Çubuğu -->
+      <footer class="launch-bar">
+        <div class="status-block">
+          <div class="status-top">
+            <span id="statusText">Hazır — Fabric / Vanilla / Forge başlatılabilir</span>
+            <span id="progressText">0%</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+        </div>
+
+        <button class="play-btn" id="playBtn">OYNA</button>
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    const { ipcRenderer, webUtils } = require('electron');
+    const updateOverlay = document.getElementById('updateOverlay');
+    const updateTitle = document.getElementById('updateTitle');
+    const updateMessage = document.getElementById('updateMessage');
+    const updateProgressTrack = document.getElementById('updateProgressTrack');
+    const updateProgressFill = document.getElementById('updateProgressFill');
+    const updatePercent = document.getElementById('updatePercent');
+    const updateActions = document.getElementById('updateActions');
+    const updateNowBtn = document.getElementById('updateNowBtn');
+    const deferUpdateBtn = document.getElementById('deferUpdateBtn');
+    const continueWithoutUpdateBtn = document.getElementById('continueWithoutUpdateBtn');
+
+    function renderUpdateState(state) {
+      if (!state || state.status === 'ready' || state.status === 'checking') {
+        updateOverlay.hidden = true;
+        return;
+      }
+
+      const titles = {
+        available: 'Yeni sürüm bulundu',
+        downloading: 'Aether Launcher güncelleniyor',
+        installing: 'Güncelleme kuruluyor',
+        error: 'Güncelleme yapılamadı'
+      };
+      updateTitle.textContent = titles[state.status] || 'Aether Launcher güncelleniyor';
+      updateMessage.textContent = state.message || '';
+      const percent = Math.max(0, Math.min(100, Number(state.percent) || 0));
+      updateProgressFill.style.width = `${percent}%`;
+      const inProgress = state.status === 'downloading' || state.status === 'installing';
+      updateProgressTrack.hidden = !inProgress;
+      updatePercent.hidden = !inProgress;
+      updatePercent.textContent = state.status === 'downloading' ? `${percent}%` : '';
+      updateActions.hidden = state.status !== 'available';
+      updateNowBtn.hidden = state.status !== 'available';
+      deferUpdateBtn.hidden = state.status !== 'available';
+      continueWithoutUpdateBtn.hidden = state.status !== 'error';
+      updateOverlay.hidden = false;
+    }
+
+    ipcRenderer.on('update-status', (event, state) => renderUpdateState(state));
+    ipcRenderer.invoke('get-update-state')
+      .then(renderUpdateState)
+      .catch((error) => renderUpdateState({
+        status: 'error',
+        message: `Güncelleme durumu alınamadı: ${error.message}`
+      }));
+    continueWithoutUpdateBtn.addEventListener('click', () => {
+      ipcRenderer.send('continue-without-update');
+    });
+    updateNowBtn.addEventListener('click', () => {
+      ipcRenderer.send('download-update');
+    });
+    deferUpdateBtn.addEventListener('click', () => {
+      ipcRenderer.send('defer-update');
+    });
+
+    // Pencere kontrolleri
+    document.getElementById('minBtn').addEventListener('click', () => ipcRenderer.send('window-minimize'));
+    document.getElementById('closeBtn').addEventListener('click', () => ipcRenderer.send('window-close'));
+
+    // Ana Sekme Geçişleri
+    const navItems = document.querySelectorAll('.nav-item');
+    const tabViews = document.querySelectorAll('.tab-view');
+    let modrinthLoadedOnce = false;
+    let resourcePacksLoadedOnce = false;
+
+    function switchTab(tabId) {
+      navItems.forEach((btn) => btn.classList.toggle('active', btn.dataset.tab === tabId));
+      tabViews.forEach((view) => view.classList.toggle('active', view.id === tabId));
+      if (tabId === 'modsTab') {
+        updateModFilterBadge();
+        loadMods();
+        if (!modrinthLoadedOnce) {
+          modrinthLoadedOnce = true;
+          searchModrinth();
+        } else {
+          refreshModrinthInstallButtons();
+        }
+      } else if (tabId === 'resourcepacksTab') {
+        updatePackFilterBadge();
+        loadResourcePacks();
+        if (!resourcePacksLoadedOnce) {
+          resourcePacksLoadedOnce = true;
+          searchResourcePacks();
+        } else {
+          refreshResourcePackInstallButtons();
+        }
+      } else if (tabId === 'customizationTab') {
+        refreshCustomizations();
+      }
+    }
+
+    navItems.forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    // Modlar Alt Sekme Geçişi
+    const subtabButtons = document.querySelectorAll('[data-subtab]');
+    const modrinthView = document.getElementById('modrinthView');
+    const installedView = document.getElementById('installedView');
+
+    subtabButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.subtab;
+        subtabButtons.forEach((b) => b.classList.toggle('active', b === btn));
+        modrinthView.style.display = target === 'modrinthView' ? 'flex' : 'none';
+        installedView.style.display = target === 'installedView' ? 'flex' : 'none';
+        if (target === 'installedView') loadMods();
+        else refreshModrinthInstallButtons();
+      });
+    });
+
+    const packSubtabButtons = document.querySelectorAll('[data-pack-subtab]');
+    const packSearchView = document.getElementById('packSearchView');
+    const installedPacksView = document.getElementById('installedPacksView');
+
+    packSubtabButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.packSubtab;
+        packSubtabButtons.forEach((b) => b.classList.toggle('active', b === btn));
+        packSearchView.style.display = target === 'packSearchView' ? 'flex' : 'none';
+        installedPacksView.style.display = target === 'installedPacksView' ? 'flex' : 'none';
+        if (target === 'installedPacksView') loadResourcePacks();
+        else refreshResourcePackInstallButtons();
+      });
+    });
+
+    // Element referansları
+    const loaderButtons = document.querySelectorAll('#loaderGroup .seg-btn');
+    const forgeRow = document.getElementById('forgeRow');
+    const forgeJarInput = document.getElementById('forgeJarInput');
+    const forgeFileLabel = document.getElementById('forgeFileLabel');
+    const versionInput = document.getElementById('versionInput');
+    const ramInput = document.getElementById('ramInput');
+    const instanceSelect = document.getElementById('instanceSelect');
+    const newInstanceName = document.getElementById('newInstanceName');
+    const createInstanceBtn = document.getElementById('createInstanceBtn');
+    const offlineCheck = document.getElementById('offlineCheck');
+    const offlineUserInput = document.getElementById('offlineUserInput');
+    const offlineNameField = document.getElementById('offlineNameField');
+    const loginBtn = document.getElementById('loginBtn');
+    const playBtn = document.getElementById('playBtn');
+    const consoleBox = document.getElementById('console');
+    const statusText = document.getElementById('statusText');
+    const progressText = document.getElementById('progressText');
+    const progressFill = document.getElementById('progressFill');
+    const accountName = document.getElementById('accountName');
+    const accountType = document.getElementById('accountType');
+    const avatarInitial = document.getElementById('avatarInitial');
+    const modSearchInput = document.getElementById('modSearchInput');
+    const modSearchBtn = document.getElementById('modSearchBtn');
+    const modrinthResults = document.getElementById('modrinthResults');
+    const modFilterBadge = document.getElementById('modFilterBadge');
+    const packSearchInput = document.getElementById('packSearchInput');
+    const packSearchBtn = document.getElementById('packSearchBtn');
+    const packResults = document.getElementById('packResults');
+    const packFilterBadge = document.getElementById('packFilterBadge');
+    const packList = document.getElementById('packList');
+    const customizationPlayer = document.getElementById('customizationPlayer');
+    const customizationNotice = document.getElementById('customizationNotice');
+    const customizationStatus = document.getElementById('customizationStatus');
+    const skinFile = document.getElementById('skinFile');
+    const capeFile = document.getElementById('capeFile');
+    const skinPreview = document.getElementById('skinPreview');
+    const capePreview = document.getElementById('capePreview');
+    const applySkinBtn = document.getElementById('applySkinBtn');
+    const applyCapeBtn = document.getElementById('applyCapeBtn');
+    const removeSkinBtn = document.getElementById('removeSkinBtn');
+    const removeCapeBtn = document.getElementById('removeCapeBtn');
+
+    let selectedLoader = 'vanilla';
+    let msUsername = null;
+    let customizationBusy = false;
+
+    function populateMinecraftVersions(versions, selectedVersion) {
+      const uniqueVersions = Array.from(new Set(
+        (Array.isArray(versions) ? versions : []).concat(selectedVersion || [])
+          .filter((version) => typeof version === 'string' && /^\d+(?:\.\d+){1,2}$/.test(version))
+      ));
+
+      uniqueVersions.sort((a, b) => {
+        const pa = a.split('.').map(Number);
+        const pb = b.split('.').map(Number);
+        for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+          const diff = (pb[i] || 0) - (pa[i] || 0);
+          if (diff !== 0) return diff;
+        }
+        return 0;
+      });
+
+      versionInput.innerHTML = uniqueVersions
+        .map((version) => `<option value="${version}">${version}</option>`)
+        .join('');
+
+      if (uniqueVersions.includes(selectedVersion)) {
+        versionInput.value = selectedVersion;
+      } else {
+        versionInput.value = uniqueVersions[0] || '1.21.4';
+      }
+      updateModFilterBadge();
+    }
+
+    async function loadMinecraftVersions(savedVersion = versionInput.value.trim()) {
+      const selectedVersion = savedVersion;
+      versionInput.disabled = true;
+      try {
+        const result = await ipcRenderer.invoke('list-minecraft-versions');
+        if (result && result.success) {
+          populateMinecraftVersions(result.versions, selectedVersion);
+        } else {
+          throw new Error(result?.error || 'Sürüm listesi alınamadı.');
+        }
+      } catch (error) {
+        console.warn('Minecraft sürüm listesi alınamadı:', error);
+        populateMinecraftVersions(['1.21.4', '1.21.3', '1.21.1', '1.20.6', '1.20.4', '1.20.1', '1.19.4', '1.19.2', '1.18.2', '1.17.1', '1.16.5', '1.15.2', '1.14.4', '1.12.2', '1.8.9', '1.7.10', '1.6.4', '1.5.2', '1.4.7', '1.3.2', '1.2.5', '1.1', '1.0'], selectedVersion);
+      } finally {
+        versionInput.disabled = false;
+        saveSettings();
+      }
+    }
+
+    function getTargetModLoader() {
+      return selectedLoader === 'forge' ? 'forge' : 'fabric';
+    }
+
+    function updateModFilterBadge() {
+      const ver = versionInput.value.trim() || '1.21.4';
+      const target = getTargetModLoader() === 'forge' ? 'Forge' : 'Fabric';
+      modFilterBadge.textContent = `Hedef: ${ver} • ${target}`;
+    }
+
+    async function loadSavedSettings() {
+      let saved = await ipcRenderer.invoke('load-settings');
+      if (!saved) {
+        try {
+          saved = JSON.parse(localStorage.getItem('aether_settings') || '{}');
+        } catch (error) {
+          console.warn('Eski launcher ayarları okunamadı:', error);
+          saved = {};
+        }
+      }
+      if (!saved || typeof saved !== 'object' || Array.isArray(saved)) saved = {};
+      if (saved.ram) ramInput.value = saved.ram;
+      if (saved.offlineUsername) offlineUserInput.value = saved.offlineUsername;
+      if (typeof saved.offlineMode === 'boolean') offlineCheck.checked = saved.offlineMode;
+      if (['vanilla', 'fabric', 'forge'].includes(saved.loader)) setLoader(saved.loader, false);
+      updateAccountUI(false);
+      updateModFilterBadge();
+      return saved;
+    }
+
+    function saveSettings() {
+      ipcRenderer.send('save-settings', {
+        version: versionInput.value.trim(),
+        ram: ramInput.value,
+        offlineMode: offlineCheck.checked,
+        offlineUsername: offlineUserInput.value.trim(),
+        loader: selectedLoader
+      });
+    }
+
+    function setLoader(loader, shouldSave = true) {
+      selectedLoader = loader;
+      loaderButtons.forEach((btn) => btn.classList.toggle('active', btn.dataset.loader === loader));
+      forgeRow.classList.toggle('active', loader === 'forge');
+      updateModFilterBadge();
+      updateCustomizationControls();
+      if (shouldSave) saveSettings();
+    }
+
+    loaderButtons.forEach((btn) => {
+      btn.addEventListener('click', () => setLoader(btn.dataset.loader, true));
+    });
+
+    forgeJarInput.addEventListener('change', () => {
+      if (forgeJarInput.files && forgeJarInput.files[0]) {
+        forgeFileLabel.textContent = forgeJarInput.files[0].name;
+      }
+    });
+
+    function updateAccountUI(shouldSave = true) {
+      if (offlineCheck.checked) {
+        const name = offlineUserInput.value.trim() || 'Elonova';
+        accountName.textContent = name;
+        accountType.textContent = 'Çevrimdışı Profil';
+        avatarInitial.textContent = name.charAt(0).toUpperCase();
+        offlineNameField.style.display = 'flex';
+      } else {
+        offlineNameField.style.display = 'none';
+        if (msUsername) {
+          accountName.textContent = msUsername;
+          accountType.textContent = 'Microsoft Hesabı';
+          avatarInitial.textContent = msUsername.charAt(0).toUpperCase();
+        } else {
+          accountName.textContent = 'Giriş Yapılmadı';
+          accountType.textContent = 'Microsoft Gerekli';
+          avatarInitial.textContent = '?';
+        }
+      }
+      if (shouldSave) saveSettings();
+      updateCustomizationControls();
+    }
+
+    function getCustomizationPlayerName() {
+      return offlineCheck.checked ? offlineUserInput.value.trim() : msUsername;
+    }
+
+    function updateCustomizationControls() {
+      const playerName = getCustomizationPlayerName();
+      const validPlayerName = /^[A-Za-z0-9_]{1,16}$/.test(playerName || '');
+      const supportedLoader = selectedLoader === 'fabric' || selectedLoader === 'forge';
+      [applySkinBtn, applyCapeBtn].forEach((button) => {
+        button.disabled = customizationBusy || !validPlayerName || !supportedLoader;
+      });
+      [removeSkinBtn, removeCapeBtn].forEach((button) => {
+        button.disabled = customizationBusy || !validPlayerName;
+      });
+      if (!supportedLoader) {
+        customizationNotice.textContent = 'Özel skin ve cape için Oyna menüsünden Fabric veya Forge seç.';
+      } else if (!validPlayerName) {
+        customizationNotice.textContent = 'Skin/cape uygulamak için önce Microsoft hesabına bağlan veya geçerli bir çevrimdışı oyuncu adı seç.';
+      } else {
+        customizationNotice.textContent = 'Seçilen dosyalar yalnızca aktif instance ve oyuncu profili için geçerlidir.';
+      }
+      customizationPlayer.textContent = validPlayerName
+        ? `Aktif oyuncu: ${playerName}`
+        : 'Önce bir oyuncu profili seç.';
+    }
+
+    function renderCustomizationTextures(textures) {
+      skinPreview.src = textures.skin || '';
+      skinPreview.hidden = !textures.skin;
+      capePreview.src = textures.cape || '';
+      capePreview.hidden = !textures.cape;
+    }
+
+    async function refreshCustomizations() {
+      const playerName = getCustomizationPlayerName();
+      const instanceId = instanceSelect.value;
+      updateCustomizationControls();
+      if (!playerName) {
+        renderCustomizationTextures({ skin: null, cape: null });
+        return;
+      }
+      try {
+        const textures = await ipcRenderer.invoke('get-customization', { playerName });
+        if (playerName === getCustomizationPlayerName() && instanceId === instanceSelect.value) {
+          renderCustomizationTextures(textures);
+        }
+      } catch (error) {
+        customizationStatus.textContent = `Skin/cape bilgisi alınamadı: ${error.message}`;
+      }
+    }
+
+    async function applyCustomization(type) {
+      const input = type === 'skin' ? skinFile : capeFile;
+      const file = input.files && input.files[0];
+      const playerName = getCustomizationPlayerName();
+      if (!file || !playerName) {
+        customizationStatus.textContent = 'Bir PNG dosyası seç ve oyuncu profilini kontrol et.';
+        return;
+      }
+      customizationStatus.textContent = 'CustomSkinLoader ve seçilen görünüm hazırlanıyor...';
+      customizationBusy = true;
+      updateCustomizationControls();
+      try {
+        const sourcePath = webUtils.getPathForFile(file);
+        if (!sourcePath) {
+          throw new Error('Seçilen PNG dosyasının yolu alınamadı. Dosyayı yeniden seçip tekrar dene.');
+        }
+        const result = await ipcRenderer.invoke('apply-customization', {
+          type,
+          sourcePath,
+          playerName,
+          version: versionInput.value.trim(),
+          loader: selectedLoader
+        });
+        if (!result.success) {
+          customizationStatus.textContent = `Uygulanamadı: ${result.error}`;
+          return;
+        }
+        input.value = '';
+        renderCustomizationTextures(result.textures);
+        customizationStatus.textContent = `${type === 'skin' ? 'Skin' : 'Cape'} kaydedildi. Değişikliği görmek için Minecraft'ı yeniden başlat.`;
+      } catch (error) {
+        customizationStatus.textContent = `Uygulanamadı: ${error.message}`;
+      } finally {
+        customizationBusy = false;
+        updateCustomizationControls();
+      }
+    }
+
+    async function removeCustomization(type) {
+      const playerName = getCustomizationPlayerName();
+      if (!playerName) return;
+      try {
+        const result = await ipcRenderer.invoke('remove-customization', { type, playerName });
+        if (!result.success) {
+          customizationStatus.textContent = `Kaldırılamadı: ${result.error}`;
+          return;
+        }
+        renderCustomizationTextures(result.textures);
+        customizationStatus.textContent = `${type === 'skin' ? 'Skin' : 'Cape'} kaldırıldı.`;
+      } catch (error) {
+        customizationStatus.textContent = `Kaldırılamadı: ${error.message}`;
+      }
+    }
+
+    applySkinBtn.addEventListener('click', () => applyCustomization('skin'));
+    applyCapeBtn.addEventListener('click', () => applyCustomization('cape'));
+    removeSkinBtn.addEventListener('click', () => removeCustomization('skin'));
+    removeCapeBtn.addEventListener('click', () => removeCustomization('cape'));
+
+    offlineCheck.addEventListener('change', () => {
+      updateAccountUI();
+      refreshCustomizations();
+    });
+    offlineUserInput.addEventListener('input', updateAccountUI);
+    offlineUserInput.addEventListener('change', refreshCustomizations);
+    versionInput.addEventListener('change', () => {
+      saveSettings();
+      updateModFilterBadge();
+      if (modrinthLoadedOnce) searchModrinth();
+      updatePackFilterBadge();
+      if (resourcePacksLoadedOnce) searchResourcePacks();
+    });
+    ramInput.addEventListener('change', saveSettings);
+
+    function appendLog(text) {
+      consoleBox.textContent += text + '\n';
+      consoleBox.scrollTop = consoleBox.scrollHeight;
+    }
+
+    async function refreshInstanceContent() {
+      if (modrinthLoadedOnce) {
+        await loadMods();
+        await refreshModrinthInstallButtons();
+      }
+      if (resourcePacksLoadedOnce) {
+        await loadResourcePacks();
+        await refreshResourcePackInstallButtons();
+      }
+      await refreshCustomizations();
+    }
+
+    async function loadInstances() {
+      try {
+        const result = await ipcRenderer.invoke('list-instances');
+        instanceSelect.innerHTML = '';
+        result.instances.forEach((instance) => {
+          const option = document.createElement('option');
+          option.value = instance.id;
+          option.textContent = instance.name;
+          instanceSelect.appendChild(option);
+        });
+        instanceSelect.value = result.activeInstanceId;
+      } catch (error) {
+        statusText.textContent = `Instance listesi alınamadı: ${error.message}`;
+        appendLog(`[INSTANCE-HATA] ${error.message}`);
+      }
+    }
+
+    async function changeInstance(instanceId) {
+      const result = await ipcRenderer.invoke('select-instance', instanceId);
+      if (!result.success) {
+        statusText.textContent = `Instance seçilemedi: ${result.error}`;
+        await loadInstances();
+        return;
+      }
+      const selectedOption = instanceSelect.options[instanceSelect.selectedIndex];
+      statusText.textContent = `Aktif instance: ${selectedOption.textContent}`;
+      await refreshInstanceContent();
+    }
+
+    async function createNewInstance() {
+      const result = await ipcRenderer.invoke('create-instance', newInstanceName.value);
+      if (!result.success) {
+        statusText.textContent = `Instance oluşturulamadı: ${result.error}`;
+        return;
+      }
+      newInstanceName.value = '';
+      await loadInstances();
+      statusText.textContent = `Instance oluşturuldu: ${result.instance.name}`;
+      await refreshInstanceContent();
+    }
+
+    instanceSelect.addEventListener('change', () => changeInstance(instanceSelect.value));
+    createInstanceBtn.addEventListener('click', createNewInstance);
+    newInstanceName.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') createNewInstance();
+    });
+
+    appendLog('[AETHER] İstemci hazır.');
+
+    // Modrinth Arama & Kurulum
+    function formatDownloads(num) {
+      if (!num) return '0';
+      if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(1)}M`;
+      if (num >= 1_000) return `${(num / 1_000).toFixed(1)}K`;
+      return String(num);
+    }
+
+    function getInstallButtonState(installKey, installedKeys) {
+      if (installedKeys.has(installKey)) {
+        return { text: 'Kuruldu', disabled: true, title: 'Bu sürümde kurulu.' };
+      }
+
+      const projectId = JSON.parse(installKey)[0];
+      const installedForAnotherVersion = Array.from(installedKeys).some((key) => {
+        try {
+          return JSON.parse(key)[0] === projectId;
+        } catch {
+          return false;
+        }
+      });
+
+      return installedForAnotherVersion
+        ? {
+          text: 'Bu sürümü kur',
+          disabled: false,
+          title: 'Bu proje başka Minecraft sürümünde kurulu.'
+        }
+        : { text: 'Kur', disabled: false, title: '' };
+    }
+
+    async function refreshModrinthInstallButtons() {
+      const installedKeys = new Set(await ipcRenderer.invoke('list-installed-modrinth'));
+      modrinthResults.querySelectorAll('.install-btn[data-install-key]').forEach((btn) => {
+        if (btn.textContent === 'İndiriliyor...') return;
+        const state = getInstallButtonState(btn.dataset.installKey, installedKeys);
+        btn.disabled = state.disabled;
+        btn.textContent = state.text;
+        btn.title = state.title;
+      });
+    }
+
+    async function searchModrinth() {
+      const query = modSearchInput.value;
+      const version = versionInput.value.trim() || '1.21.4';
+      const loader = getTargetModLoader();
+
+      updateModFilterBadge();
+      modrinthResults.innerHTML = '<div style="color: var(--text-secondary); font-size: 13px;">Modrinth aranıyor...</div>';
+
+      const res = await ipcRenderer.invoke('search-modrinth', { query, version, loader });
+      if (!res.success) {
+        modrinthResults.innerHTML = `<div style="color: #f87171; font-size: 13px;">Arama hatası: ${res.error}</div>`;
+        return;
+      }
+
+      if (!res.hits || res.hits.length === 0) {
+        modrinthResults.innerHTML = `<div style="color: var(--text-secondary); font-size: 13px;">${version} (${loader}) için eşleşen mod bulunamadı.</div>`;
+        return;
+      }
+
+      const installedKeys = new Set(res.installedKeys || []);
+      modrinthResults.innerHTML = '';
+      res.hits.forEach((mod) => {
+        const card = document.createElement('div');
+        card.className = 'mod-card';
+        const installKey = JSON.stringify([mod.projectId, version, loader]);
+        const buttonState = getInstallButtonState(installKey, installedKeys);
+
+        const iconHtml = mod.iconUrl
+          ? `<img class="mod-icon" src="${mod.iconUrl}" alt="">`
+          : `<div class="mod-icon">${(mod.title || 'M').charAt(0).toUpperCase()}</div>`;
+
+        card.innerHTML = `
+          <div class="mod-left">
+            ${iconHtml}
+            <div class="mod-info">
+              <div class="mod-title-row">
+                <span class="mod-title">${mod.title}</span>
+                <span class="mod-meta">• ${mod.author || 'Modrinth'} • ${formatDownloads(mod.downloads)} indirme</span>
+              </div>
+              <div class="mod-desc">${mod.description || ''}</div>
+            </div>
+          </div>
+          <button class="install-btn" ${buttonState.disabled ? 'disabled' : ''}>${buttonState.text}</button>
+        `;
+
+        const btn = card.querySelector('.install-btn');
+        btn.dataset.installKey = installKey;
+        btn.title = buttonState.title;
+        btn.addEventListener('click', async () => {
+          btn.disabled = true;
+          btn.textContent = 'İndiriliyor...';
+          statusText.textContent = `Modrinth: ${mod.title} indiriliyor...`;
+
+          const installRes = await ipcRenderer.invoke('install-modrinth', {
+            projectId: mod.projectId,
+            title: mod.title,
+            version,
+            loader
+          });
+
+          if (installRes.success) {
+            installedKeys.add(installKey);
+            btn.textContent = 'Kuruldu';
+            btn.disabled = true;
+            const requiredCount = Math.max(0, (installRes.installedFiles || []).length - 1);
+            statusText.textContent = requiredCount
+              ? `Kuruldu: ${installRes.filename} (+${requiredCount} gerekli mod)`
+              : `Kuruldu: ${installRes.filename}`;
+            loadMods();
+            await refreshModrinthInstallButtons();
+          } else {
+            btn.disabled = false;
+            btn.textContent = 'Tekrar Dene';
+            statusText.textContent = `Mod hatası: ${installRes.error}`;
+            appendLog(`[MODRINTH-HATA] ${installRes.error}`);
+          }
+        });
+
+        modrinthResults.appendChild(card);
+      });
+    }
+
+    modSearchBtn.addEventListener('click', searchModrinth);
+    modSearchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') searchModrinth();
+    });
+
+    function updatePackFilterBadge() {
+      const version = versionInput.value.trim() || '1.21.4';
+      packFilterBadge.textContent = `Hedef: ${version}`;
+    }
+
+    async function refreshResourcePackInstallButtons() {
+      const installedKeys = new Set(await ipcRenderer.invoke('list-installed-resourcepacks'));
+      packResults.querySelectorAll('.install-btn[data-install-key]').forEach((btn) => {
+        if (btn.textContent === 'İndiriliyor...') return;
+        const state = getInstallButtonState(btn.dataset.installKey, installedKeys);
+        btn.disabled = state.disabled;
+        btn.textContent = state.text;
+        btn.title = state.title;
+      });
+    }
+
+    async function searchResourcePacks() {
+      const query = packSearchInput.value.trim();
+      const version = versionInput.value.trim() || '1.21.4';
+      updatePackFilterBadge();
+      packResults.innerHTML = '<div style="color: var(--text-secondary); font-size: 13px;">Modrinth kaynak paketleri aranıyor...</div>';
+
+      const res = await ipcRenderer.invoke('search-modrinth', {
+        query,
+        version,
+        projectType: 'resourcepack'
+      });
+      if (!res.success) {
+        packResults.innerHTML = `<div style="color: #f87171; font-size: 13px;">Arama hatası: ${res.error}</div>`;
+        return;
+      }
+
+      if (!res.hits || res.hits.length === 0) {
+        packResults.innerHTML = `<div style="color: var(--text-secondary); font-size: 13px;">${version} için eşleşen kaynak paketi bulunamadı.</div>`;
+        return;
+      }
+
+      const installedKeys = new Set(res.installedKeys || []);
+      packResults.innerHTML = '';
+      res.hits.forEach((pack) => {
+        const installKey = JSON.stringify([pack.projectId, version]);
+        const buttonState = getInstallButtonState(installKey, installedKeys);
+        const card = document.createElement('div');
+        card.className = 'mod-card';
+
+        const left = document.createElement('div');
+        left.className = 'mod-left';
+        const icon = pack.iconUrl ? document.createElement('img') : document.createElement('div');
+        icon.className = 'mod-icon';
+        if (pack.iconUrl) {
+          icon.src = pack.iconUrl;
+          icon.alt = '';
+        } else {
+          icon.textContent = (pack.title || 'K').charAt(0).toUpperCase();
+        }
+
+        const info = document.createElement('div');
+        info.className = 'mod-info';
+        const titleRow = document.createElement('div');
+        titleRow.className = 'mod-title-row';
+        const title = document.createElement('span');
+        title.className = 'mod-title';
+        title.textContent = pack.title || 'İsimsiz kaynak paketi';
+        const meta = document.createElement('span');
+        meta.className = 'mod-meta';
+        meta.textContent = `• ${pack.author || 'Modrinth'} • ${formatDownloads(pack.downloads)} indirme`;
+        titleRow.append(title, meta);
+        const description = document.createElement('div');
+        description.className = 'mod-desc';
+        description.textContent = pack.description || '';
+        info.append(titleRow, description);
+        left.append(icon, info);
+
+        const button = document.createElement('button');
+        button.className = 'install-btn';
+        button.dataset.installKey = installKey;
+        button.disabled = buttonState.disabled;
+        button.textContent = buttonState.text;
+        button.title = buttonState.title;
+        button.addEventListener('click', async () => {
+          button.disabled = true;
+          button.textContent = 'İndiriliyor...';
+          statusText.textContent = `Modrinth: ${pack.title} indiriliyor...`;
+          const installRes = await ipcRenderer.invoke('install-resourcepack', {
+            projectId: pack.projectId,
+            title: pack.title,
+            version
+          });
+          if (installRes.success) {
+            button.textContent = 'Kuruldu';
+            statusText.textContent = `Kaynak paketi kuruldu: ${installRes.filename}`;
+            await loadResourcePacks();
+            await refreshResourcePackInstallButtons();
+          } else {
+            button.disabled = false;
+            button.textContent = 'Tekrar Dene';
+            statusText.textContent = `Kaynak paketi hatası: ${installRes.error}`;
+            appendLog(`[KAYNAK PAKETİ-HATA] ${installRes.error}`);
+          }
+        });
+
+        card.append(left, button);
+        packResults.appendChild(card);
+      });
+    }
+
+    async function loadResourcePacks() {
+      const packs = await ipcRenderer.invoke('list-resourcepacks');
+      if (!packs || packs.length === 0) {
+        packList.innerHTML = '<div style="color: var(--text-secondary); font-size: 13px;">Henüz kaynak paketi bulunmuyor.</div>';
+        return;
+      }
+
+      packList.innerHTML = '';
+      packs.forEach((pack) => {
+        const row = document.createElement('div');
+        row.className = 'mod-item';
+        const name = document.createElement('span');
+        name.textContent = pack.name;
+        const removeButton = document.createElement('button');
+        removeButton.className = 'danger-btn';
+        removeButton.textContent = 'Sil';
+        removeButton.addEventListener('click', async () => {
+          await ipcRenderer.invoke('delete-resourcepack', pack.filename);
+          await loadResourcePacks();
+          await refreshResourcePackInstallButtons();
+        });
+        row.append(name, removeButton);
+        packList.appendChild(row);
+      });
+    }
+
+    packSearchBtn.addEventListener('click', searchResourcePacks);
+    packSearchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') searchResourcePacks();
+    });
+
+    // Klasör ve Yerel Mod Yönetimi
+    document.getElementById('openRootBtn').addEventListener('click', () => ipcRenderer.invoke('open-game-folder'));
+    document.getElementById('openModsBtn').addEventListener('click', () => ipcRenderer.invoke('open-mods-folder'));
+    document.getElementById('refreshModsBtn').addEventListener('click', loadMods);
+    document.getElementById('openResourcePacksBtn').addEventListener('click', () => ipcRenderer.invoke('open-resourcepacks-folder'));
+    document.getElementById('refreshPacksBtn').addEventListener('click', loadResourcePacks);
+    document.getElementById('clearBtn').addEventListener('click', () => { consoleBox.textContent = ''; });
+
+    async function loadMods() {
+      const listEl = document.getElementById('modList');
+      const mods = await ipcRenderer.invoke('list-mods');
+
+      if (!mods || mods.length === 0) {
+        listEl.innerHTML = '<div style="color: var(--text-secondary); font-size: 13px;">Mods klasöründe henüz .jar dosyası bulunmuyor.</div>';
+        return;
+      }
+
+      listEl.innerHTML = '';
+      mods.forEach((mod) => {
+        const row = document.createElement('div');
+        row.className = `mod-item ${mod.enabled ? '' : 'disabled'}`;
+        row.innerHTML = `
+          <span>${mod.name}</span>
+          <div style="display: flex; gap: 8px;">
+            <button class="secondary-btn toggle-btn">${mod.enabled ? 'Aktif' : 'Devre Dışı'}</button>
+            <button class="danger-btn del-btn">Sil</button>
+          </div>
+        `;
+        row.querySelector('.toggle-btn').addEventListener('click', async () => {
+          await ipcRenderer.invoke('toggle-mod', mod.filename);
+          loadMods();
+        });
+        row.querySelector('.del-btn').addEventListener('click', async () => {
+          const deleted = await ipcRenderer.invoke('delete-mod', mod.filename);
+          if (deleted) await refreshModrinthInstallButtons();
+          loadMods();
+        });
+        listEl.appendChild(row);
+      });
+    }
+
+    // Microsoft OAuth
+    loginBtn.addEventListener('click', async () => {
+      statusText.textContent = 'Microsoft oturum penceresi bekleniyor...';
+      appendLog('[AUTH] Microsoft giriş penceresi açılıyor...');
+      const res = await ipcRenderer.invoke('login-microsoft');
+      if (res.success) {
+        msUsername = res.username;
+        offlineCheck.checked = false;
+        updateAccountUI();
+        await refreshCustomizations();
+        statusText.textContent = `Bağlandı: ${res.username}`;
+        appendLog(`[AUTH] Giriş başarılı: ${res.username}`);
+      } else {
+        statusText.textContent = 'Microsoft girişi tamamlanamadı';
+        appendLog(`[AUTH-HATA] ${res.error}`);
+      }
+    });
+
+    // Oyunu Başlat
+    playBtn.addEventListener('click', () => {
+      const version = versionInput.value.trim();
+      const ram = parseInt(ramInput.value, 10);
+      const offlineMode = offlineCheck.checked;
+      const offlineUsername = offlineUserInput.value.trim();
+      const forgeJarPath = forgeJarInput.files && forgeJarInput.files[0] ? forgeJarInput.files[0].path : '';
+
+      saveSettings();
+      progressFill.style.width = '0%';
+      progressText.textContent = '0%';
+      statusText.textContent = `${selectedLoader.toUpperCase()} ${version} hazırlanıyor...`;
+
+      appendLog(`[LAUNCHER] Başlatılıyor -> ${selectedLoader.toUpperCase()} | Sürüm: ${version} | RAM: ${ram}GB`);
+
+      ipcRenderer.send('launch-game', {
+        version,
+        ram,
+        offlineMode,
+        offlineUsername,
+        loader: selectedLoader,
+        forgeJarPath,
+        instanceId: instanceSelect.value
+      });
+    });
+
+    ipcRenderer.on('progress', (event, data) => {
+      if (data.total > 0) {
+        const percent = Math.min(100, Math.round((data.task / data.total) * 100));
+        progressFill.style.width = `${percent}%`;
+        progressText.textContent = `${percent}%`;
+        statusText.textContent = `Dosyalar indiriliyor (${data.type || 'assets'})...`;
+      }
+    });
+
+    ipcRenderer.on('launch-state', (event, state) => {
+      if (state === 'preparing' || state === 'launching') {
+        playBtn.disabled = true;
+        playBtn.textContent = 'HAZIRLANIYOR';
+      } else if (state === 'running') {
+        playBtn.disabled = true;
+        playBtn.textContent = 'OYUN AÇIK';
+        statusText.textContent = 'Minecraft çalışıyor';
+      } else {
+        playBtn.disabled = false;
+        playBtn.textContent = 'OYNA';
+        statusText.textContent = 'Hazır';
+      }
+    });
+
+    ipcRenderer.on('log', (event, msg) => {
+      appendLog(msg);
+    });
+
+    ipcRenderer.on('settings-save-error', (event, message) => {
+      statusText.textContent = 'Ayarlar kaydedilemedi';
+      appendLog(`[AYAR-HATA] ${message}`);
+    });
+
+    async function initializeLauncher() {
+      const savedSettings = await loadSavedSettings();
+      await loadMinecraftVersions(savedSettings.version);
+      await loadInstances();
+      await refreshCustomizations();
+    }
+
+    initializeLauncher().catch((error) => {
+      console.error('LAUNCHER INITIALIZATION ERROR:', error);
+      statusText.textContent = 'Launcher ayarları yüklenemedi';
+      appendLog(`[AYAR-HATA] ${error.message}`);
+    });
+  </script>
+</body>
+</html>

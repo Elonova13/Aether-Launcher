@@ -1,0 +1,47 @@
+{
+  "name": "aether-launcher",
+  "version": "1.0.10",
+  "description": "Custom Minecraft Launcher",
+  "author": "Elonova",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --x64"
+  },
+  "build": {
+    "appId": "com.elonova.aetherlauncher",
+    "productName": "Aether Launcher",
+    "artifactName": "Aether-Launcher-Setup-${version}.${ext}",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "**/*",
+      "!dist/**",
+      "!dist-*/**"
+    ],
+    "win": {
+      "target": "nsis",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "Elonova13",
+      "repo": "Aether-Launcher",
+      "releaseType": "release"
+    }
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11",
+    "minecraft-launcher-core": "*",
+    "msmc": "^5.0.0"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  }
+}
