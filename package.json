@@ -1,7 +1,7 @@
 {
   "name": "aether-launcher",
   "version": "1.0.12",
-  "description": "Custom Minecraft Launcher",
+  "description": "Minecraft Java Edition için özelleştirilebilir masaüstü başlatıcısı",
   "author": "Elonova",
   "main": "main.js",
   "scripts": {
