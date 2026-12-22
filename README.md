@@ -8,6 +8,7 @@ Minecraft Java Edition için geliştirilen Aether Launcher; oyun profillerini y�
 - Birbirinden ayrı Minecraft instance'ları oluşturma ve yönetme
 - Microsoft hesabı veya çevrimdışı yerel oyuncu profiliyle oynama
 - Modrinth üzerinden mod, kaynak paketi, modpack ve shader arama
+- Dört Modrinth kategorisinde sayfalar arasında gezinme
 - Mod, kaynak paketi, modpack ve shader içeriklerini aktif instance'a kurma
 - Instance ve oyuncu profiline özel skin ve cape ayarları
 - Yeni sürümleri uygulama içinden denetleme ve güncelleme

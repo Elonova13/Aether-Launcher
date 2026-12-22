@@ -829,7 +829,8 @@ ipcMain.handle('search-modrinth', async (event, {
   query = '',
   version = '',
   loader = 'fabric',
-  projectType = 'mod'
+  projectType = 'mod',
+  page = 1
 } = {}) => {
   try {
     const activeLoader = loader === 'forge' ? 'forge' : 'fabric';
@@ -842,9 +843,11 @@ ipcMain.handle('search-modrinth', async (event, {
       facets.push([`versions:${version.trim()}`]);
     }
 
+    const safePage = Math.max(1, Math.min(500, Number.parseInt(page, 10) || 1));
     const params = new URLSearchParams({
       query: query.trim(),
       limit: '20',
+      offset: String((safePage - 1) * 20),
       index: query.trim() ? 'relevance' : 'downloads',
       facets: JSON.stringify(facets)
     });
@@ -871,7 +874,7 @@ ipcMain.handle('search-modrinth', async (event, {
     const installedKeys = activeProjectType === 'resourcepack'
       ? getInstalledResourcePackKeys()
       : [];
-    return { success: true, hits, installedKeys };
+    return { success: true, hits, installedKeys, totalHits: Number(data.total_hits) || 0, page: safePage };
   } catch (err) {
     return { success: false, error: err.message };
   }

@@ -536,6 +536,46 @@
       padding-right: 4px;
     }
 
+    .pagination {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 5px;
+      flex-shrink: 0;
+      padding-top: 10px;
+    }
+
+    .page-btn {
+      min-width: 32px;
+      height: 30px;
+      padding: 0 9px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--bg-base);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.12s, color 0.12s, border-color 0.12s;
+    }
+
+    .page-btn:hover:not(:disabled) {
+      color: var(--text-primary);
+      background: var(--bg-elevated);
+      border-color: var(--border-focus);
+    }
+
+    .page-btn.active {
+      color: var(--text-primary);
+      background: rgba(16, 185, 129, 0.16);
+      border-color: var(--accent);
+    }
+
+    .page-btn:disabled {
+      opacity: 0.42;
+      cursor: default;
+    }
+
     .mod-card {
       display: flex;
       align-items: center;
@@ -989,6 +1029,7 @@
           <div class="mod-list" id="modrinthResults" style="flex: 1;">
             <div style="color: var(--text-secondary); font-size: 13px;">Popüler modlar yükleniyor...</div>
           </div>
+          <div class="pagination" id="modsPagination"></div>
         </div>
 
         <!-- Alt Sekme 2: Yüklü Modlar -->
@@ -1027,6 +1068,7 @@
           <div class="mod-list" id="packResults" style="flex: 1;">
             <div style="color: var(--text-secondary); font-size: 13px;">Popüler kaynak paketleri yükleniyor...</div>
           </div>
+          <div class="pagination" id="packsPagination"></div>
         </div>
 
         <div class="panel" id="installedPacksView" style="display: none; flex: 1; min-height: 0;">
@@ -1043,6 +1085,7 @@
         <div class="panel" style="flex: 1; min-height: 0;">
           <div class="search-bar"><input type="text" id="modpackSearchInput" placeholder="Modpack ara..."><button class="secondary-btn" id="modpackSearchBtn">Ara</button></div>
           <div class="mod-list" id="modpackResults" style="flex: 1;"><div style="color: var(--text-secondary); font-size: 13px;">Popüler modpack'ler yükleniyor...</div></div>
+          <div class="pagination" id="modpacksPagination"></div>
         </div>
       </section>
 
@@ -1051,6 +1094,7 @@
         <div class="panel" style="flex: 1; min-height: 0;">
           <div class="search-bar"><input type="text" id="shaderSearchInput" placeholder="Shader ara..."><button class="secondary-btn" id="shaderSearchBtn">Ara</button></div>
           <div class="mod-list" id="shaderResults" style="flex: 1;"><div style="color: var(--text-secondary); font-size: 13px;">Popüler shader'lar yükleniyor...</div></div>
+          <div class="pagination" id="shadersPagination"></div>
         </div>
       </section>
 
@@ -1672,7 +1716,54 @@
       });
     }
 
-    async function searchModrinth() {
+    const modrinthPages = { mods: 1, packs: 1, modpacks: 1, shaders: 1 };
+
+    function renderModrinthPagination(key, container, totalHits, onPage) {
+      const totalPages = Math.max(1, Math.ceil((Number(totalHits) || 0) / 20));
+      const currentPage = modrinthPages[key];
+      container.innerHTML = '';
+      if (totalPages <= 1) return;
+
+      const addPageButton = (label, page, { active = false, disabled = false } = {}) => {
+        const button = document.createElement('button');
+        button.className = `page-btn${active ? ' active' : ''}`;
+        button.textContent = label;
+        button.disabled = disabled;
+        if (!disabled && !active) button.addEventListener('click', () => {
+          modrinthPages[key] = page;
+          onPage();
+        });
+        container.appendChild(button);
+      };
+
+      addPageButton('‹', currentPage - 1, { disabled: currentPage <= 1 });
+      let first = Math.max(1, currentPage - 2);
+      let last = Math.min(totalPages, first + 4);
+      first = Math.max(1, last - 4);
+      if (first > 1) {
+        addPageButton('1', 1, { active: currentPage === 1 });
+        if (first > 2) {
+          const gap = document.createElement('span');
+          gap.textContent = '…';
+          gap.style.color = 'var(--text-muted)';
+          container.appendChild(gap);
+        }
+      }
+      for (let page = first; page <= last; page++) addPageButton(String(page), page, { active: page === currentPage });
+      if (last < totalPages) {
+        if (last < totalPages - 1) {
+          const gap = document.createElement('span');
+          gap.textContent = '…';
+          gap.style.color = 'var(--text-muted)';
+          container.appendChild(gap);
+        }
+        addPageButton(String(totalPages), totalPages, { active: currentPage === totalPages });
+      }
+      addPageButton('›', currentPage + 1, { disabled: currentPage >= totalPages });
+    }
+
+    async function searchModrinth(resetPage = true) {
+      if (resetPage) modrinthPages.mods = 1;
       const query = modSearchInput.value;
       const version = versionInput.value.trim() || '1.21.4';
       const loader = getTargetModLoader();
@@ -1680,7 +1771,8 @@
       updateModFilterBadge();
       modrinthResults.innerHTML = '<div style="color: var(--text-secondary); font-size: 13px;">Modrinth aranıyor...</div>';
 
-      const res = await ipcRenderer.invoke('search-modrinth', { query, version, loader });
+      const res = await ipcRenderer.invoke('search-modrinth', { query, version, loader, page: modrinthPages.mods });
+      renderModrinthPagination('mods', document.getElementById('modsPagination'), res.totalHits, () => searchModrinth(false));
       if (!res.success) {
         modrinthResults.innerHTML = `<div style="color: #f87171; font-size: 13px;">Arama hatası: ${res.error}</div>`;
         return;
@@ -1754,7 +1846,7 @@
       });
     }
 
-    modSearchBtn.addEventListener('click', searchModrinth);
+    modSearchBtn.addEventListener('click', () => searchModrinth());
     modSearchInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') searchModrinth();
     });
@@ -1775,7 +1867,8 @@
       });
     }
 
-    async function searchResourcePacks() {
+    async function searchResourcePacks(resetPage = true) {
+      if (resetPage) modrinthPages.packs = 1;
       const query = packSearchInput.value.trim();
       const version = versionInput.value.trim() || '1.21.4';
       updatePackFilterBadge();
@@ -1784,8 +1877,10 @@
       const res = await ipcRenderer.invoke('search-modrinth', {
         query,
         version,
-        projectType: 'resourcepack'
+        projectType: 'resourcepack',
+        page: modrinthPages.packs
       });
+      renderModrinthPagination('packs', document.getElementById('packsPagination'), res.totalHits, () => searchResourcePacks(false));
       if (!res.success) {
         packResults.innerHTML = `<div style="color: #f87171; font-size: 13px;">Arama hatası: ${res.error}</div>`;
         return;
@@ -1865,14 +1960,18 @@
       });
     }
 
-    async function searchExtraModrinth(projectType) {
+    async function searchExtraModrinth(projectType, resetPage = true) {
       const isModpack = projectType === 'modpack';
+      const pageKey = isModpack ? 'modpacks' : 'shaders';
+      if (resetPage) modrinthPages[pageKey] = 1;
       const input = document.getElementById(isModpack ? 'modpackSearchInput' : 'shaderSearchInput');
       const results = document.getElementById(isModpack ? 'modpackResults' : 'shaderResults');
+      const pagination = document.getElementById(isModpack ? 'modpacksPagination' : 'shadersPagination');
       const query = input.value.trim();
       const version = versionInput.value.trim() || '1.21.4';
       results.innerHTML = '<div style="color: var(--text-secondary); font-size: 13px;">Modrinth aranıyor...</div>';
-      const response = await ipcRenderer.invoke('search-modrinth', { query, version, projectType });
+      const response = await ipcRenderer.invoke('search-modrinth', { query, version, projectType, page: modrinthPages[pageKey] });
+      renderModrinthPagination(pageKey, pagination, response.totalHits, () => searchExtraModrinth(projectType, false));
       if (!response.success) {
         results.innerHTML = `<div style="color: #f87171; font-size: 13px;">Arama hatası: ${response.error}</div>`;
         return;
