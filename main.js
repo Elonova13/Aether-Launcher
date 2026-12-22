@@ -2,6 +2,7 @@ const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
+const AdmZip = require('adm-zip');
 const { execFile } = require('child_process');
 const { Client, Authenticator } = require('minecraft-launcher-core');
 const { Auth } = require('msmc');
@@ -400,7 +401,27 @@ function getJavaExecutable(detectedJava21) {
   return process.platform === 'win32' ? 'java.exe' : 'java';
 }
 
-async function installFabric(mcVersion, gameRoot, log) {
+async function installFabric(mcVersion, gameRoot, log, requestedLoaderVersion = '', offline = false) {
+  if (offline) {
+    const versionsDir = path.join(gameRoot, 'versions');
+    if (fs.existsSync(versionsDir)) {
+      const expectedId = requestedLoaderVersion
+        ? `fabric-loader-${requestedLoaderVersion}-${mcVersion}`
+        : '';
+      const cachedId = expectedId && fs.existsSync(path.join(versionsDir, expectedId, `${expectedId}.json`))
+        ? expectedId
+        : fs.readdirSync(versionsDir).find((name) =>
+          name.startsWith('fabric-loader-') && name.endsWith(`-${mcVersion}`) &&
+          fs.existsSync(path.join(versionsDir, name, `${name}.json`))
+        );
+      if (cachedId) {
+        log(`[FABRIC] Çevrimdışı önbellekteki profil kullanılıyor: ${cachedId}`);
+        return cachedId;
+      }
+    }
+    throw new Error(`${mcVersion} Fabric profili bu instance'ta yüklü değil. İlk kurulum için internete bağlan.`);
+  }
+
   const loadersRes = await fetch(`https://meta.fabricmc.net/v2/versions/loader/${encodeURIComponent(mcVersion)}`);
   if (!loadersRes.ok) {
     throw new Error(`Fabric loader listesi alınamadı (${mcVersion}): HTTP ${loadersRes.status}`);
@@ -410,7 +431,11 @@ async function installFabric(mcVersion, gameRoot, log) {
     throw new Error(`${mcVersion} sürümü için Fabric loader bulunamadı.`);
   }
 
-  const chosenLoader = (loaders.find((item) => item.loader?.stable) || loaders[0]).loader.version;
+  const chosenEntry = requestedLoaderVersion
+    ? loaders.find((item) => item.loader?.version === requestedLoaderVersion)
+    : (loaders.find((item) => item.loader?.stable) || loaders[0]);
+  if (!chosenEntry) throw new Error(`Fabric loader ${requestedLoaderVersion} bulunamadı.`);
+  const chosenLoader = chosenEntry.loader.version;
   const profileUrl = `https://meta.fabricmc.net/v2/versions/loader/${encodeURIComponent(mcVersion)}/${encodeURIComponent(chosenLoader)}/profile/json`;
 
   log(`[FABRIC] Loader ${chosenLoader} profili indiriliyor...`);
@@ -478,6 +503,21 @@ function installForgeFromJar(installerJarPath, gameRoot, javaBin, log) {
   });
 }
 
+function findCachedForgeProfile(gameRoot, mcVersion) {
+  const versionsDir = path.join(gameRoot, 'versions');
+  if (!fs.existsSync(versionsDir)) return null;
+  for (const name of fs.readdirSync(versionsDir)) {
+    if (!name.toLowerCase().includes('forge')) continue;
+    const profilePath = path.join(versionsDir, name, `${name}.json`);
+    if (!fs.existsSync(profilePath)) continue;
+    try {
+      const profile = JSON.parse(fs.readFileSync(profilePath, 'utf8'));
+      if (profile.inheritsFrom === mcVersion || name.startsWith(`${mcVersion}-`)) return name;
+    } catch {}
+  }
+  return null;
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1040,
@@ -535,11 +575,20 @@ function startUpdateCheck() {
     }, 1000);
   });
   autoUpdater.on('error', (err) => {
-    publishUpdateState('error', `Güncelleme kontrol edilemedi: ${err.message}`);
+    if (updateState.status !== 'downloading' && updateState.status !== 'installing') {
+      console.warn('Güncelleme kontrolü atlandı; launcher çevrimdışı kullanılabilir:', err.message);
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('log', `[UPDATE] Güncelleme sunucusuna ulaşılamadı; launcher kullanıma devam ediyor. ${err.message}`);
+      }
+      publishUpdateState('ready');
+    } else {
+      publishUpdateState('error', `Güncelleme kontrol edilemedi: ${err.message}`);
+    }
   });
 
   autoUpdater.checkForUpdates().catch((err) => {
-    publishUpdateState('error', `Güncelleme kontrol edilemedi: ${err.message}`);
+    console.warn('Güncelleme kontrolü atlandı; launcher çevrimdışı kullanılabilir:', err.message);
+    publishUpdateState('ready');
   });
 }
 
@@ -784,7 +833,9 @@ ipcMain.handle('search-modrinth', async (event, {
 } = {}) => {
   try {
     const activeLoader = loader === 'forge' ? 'forge' : 'fabric';
-    const activeProjectType = projectType === 'resourcepack' ? 'resourcepack' : 'mod';
+    const activeProjectType = ['mod', 'resourcepack', 'modpack', 'shader'].includes(projectType)
+      ? projectType
+      : 'mod';
     const facets = [['project_type:' + activeProjectType]];
     if (activeProjectType === 'mod') facets.push([`categories:${activeLoader}`]);
     if (version && version.trim()) {
@@ -819,7 +870,7 @@ ipcMain.handle('search-modrinth', async (event, {
 
     const installedKeys = activeProjectType === 'resourcepack'
       ? getInstalledResourcePackKeys()
-      : getInstalledModrinthKeys();
+      : [];
     return { success: true, hits, installedKeys };
   } catch (err) {
     return { success: false, error: err.message };
@@ -1029,6 +1080,77 @@ ipcMain.handle('install-resourcepack', async (event, { projectId, title, version
   }
 });
 
+ipcMain.handle('install-modrinth-asset', async (event, { projectId, title, projectType, version = '' } = {}) => {
+  try {
+    if (!['modpack', 'shader'].includes(projectType)) throw new Error('Modrinth içerik türü geçersiz.');
+    const params = new URLSearchParams();
+    if (version.trim()) params.set('game_versions', JSON.stringify([version.trim()]));
+    const versionRes = await fetch(`https://api.modrinth.com/v2/project/${encodeURIComponent(projectId)}/version?${params}`, { headers: MODRINTH_HEADERS });
+    if (!versionRes.ok) throw new Error(`Modrinth sürüm bilgisi alınamadı: HTTP ${versionRes.status}`);
+    const versions = await versionRes.json();
+    const selected = versions[0];
+    const files = selected?.files || [];
+    const file = files.find((item) => item.primary) || files[0];
+    const expectedExt = projectType === 'modpack' ? '.mrpack' : '.zip';
+    if (!file?.url || !file.filename || path.extname(file.filename).toLowerCase() !== expectedExt) throw new Error(`${title || projectId} için indirilebilir ${expectedExt} dosyası bulunamadı.`);
+    const downloadUrl = new URL(file.url);
+    if (downloadUrl.protocol !== 'https:') throw new Error('Güvenli olmayan indirme adresi reddedildi.');
+    const fileRes = await fetch(downloadUrl, { headers: MODRINTH_HEADERS });
+    if (!fileRes.ok) throw new Error(`Dosya indirilemedi: HTTP ${fileRes.status}`);
+    const buffer = Buffer.from(await fileRes.arrayBuffer());
+    if (buffer.length > 1024 * 1024 * 1024) throw new Error('Modrinth dosyası 1 GB sınırını aşıyor.');
+    const root = getGameRoot();
+    if (projectType === 'shader') {
+      const shaderDir = path.join(root, 'shaderpacks');
+      fs.mkdirSync(shaderDir, { recursive: true });
+      fs.writeFileSync(path.join(shaderDir, path.basename(file.filename)), buffer);
+      return { success: true, filename: file.filename };
+    }
+
+    const archive = new AdmZip(buffer);
+    const manifestEntry = archive.getEntry('modrinth.index.json');
+    if (!manifestEntry) throw new Error('Modpack manifest dosyası bulunamadı.');
+    const manifest = JSON.parse(manifestEntry.getData().toString('utf8'));
+    const dependencies = manifest.dependencies || {};
+    const mcVersion = dependencies.minecraft;
+    const loader = dependencies['fabric-loader'] ? 'fabric' : dependencies.forge ? 'forge' : null;
+    if (!mcVersion || !loader) throw new Error('Bu modpack Minecraft ve Fabric/Forge sürümü içermiyor.');
+
+    const safeTarget = (relativePath) => {
+      if (typeof relativePath !== 'string' || path.isAbsolute(relativePath) || /^[a-z]:/i.test(relativePath)) throw new Error('Modpack içinde geçersiz dosya yolu var.');
+      const target = path.resolve(root, relativePath.replace(/[\\/]/g, path.sep));
+      if (target !== root && !target.startsWith(root + path.sep)) throw new Error('Modpack dosyası instance dışına çıkıyor.');
+      return target;
+    };
+    for (const item of manifest.files || []) {
+      if (!item.path || !Array.isArray(item.downloads) || !item.downloads.length) throw new Error('Modpack dosya kaydı eksik.');
+      const target = safeTarget(item.path);
+      if (fs.existsSync(target)) continue;
+      const url = new URL(item.downloads[0]);
+      if (url.protocol !== 'https:') throw new Error('Güvenli olmayan mod dosyası adresi reddedildi.');
+      const response = await fetch(url, { headers: MODRINTH_HEADERS });
+      if (!response.ok) throw new Error(`${path.basename(target)} indirilemedi: HTTP ${response.status}`);
+      const data = Buffer.from(await response.arrayBuffer());
+      if (item.fileSize && data.length !== item.fileSize) throw new Error(`${path.basename(target)} dosya boyutu doğrulanamadı.`);
+      const hash = item.hashes?.sha1;
+      if (hash && crypto.createHash('sha1').update(data).digest('hex') !== hash) throw new Error(`${path.basename(target)} dosya doğrulaması başarısız.`);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, data);
+    }
+    for (const entry of archive.getEntries()) {
+      if (!entry.entryName.startsWith('overrides/') || entry.isDirectory) continue;
+      const target = safeTarget(entry.entryName.slice('overrides/'.length));
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, entry.getData());
+    }
+    const loaderVersion = loader === 'fabric' ? dependencies['fabric-loader'] : dependencies.forge;
+    fs.writeFileSync(path.join(root, 'modrinth-modpack.json'), JSON.stringify({ projectId, title, versionId: selected.id, minecraft: mcVersion, loader, loaderVersion }, null, 2), 'utf8');
+    return { success: true, filename: file.filename, minecraft: mcVersion, loader, loaderVersion };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+
 // Microsoft OAuth Girişi
 ipcMain.handle('login-microsoft', async () => {
   try {
@@ -1078,6 +1200,11 @@ ipcMain.on('launch-game', async (event, options = {}) => {
   let authToUse = null;
 
   if (useOffline) {
+    if (!/^[A-Za-z0-9_]{1,16}$/.test(offlineName)) {
+      log('[HATA] Çevrimdışı oyuncu adı 1-16 karakter olmalı; yalnızca harf, sayı ve _ kullanabilirsin.');
+      setState('idle');
+      return;
+    }
     authToUse = Authenticator.getAuth(offlineName);
   } else {
     if (!currentAuth) {
@@ -1112,15 +1239,25 @@ ipcMain.on('launch-game', async (event, options = {}) => {
   };
 
   try {
+    let modpackConfig = null;
+    const modpackConfigPath = path.join(gameRoot, 'modrinth-modpack.json');
+    if (fs.existsSync(modpackConfigPath)) {
+      try { modpackConfig = JSON.parse(fs.readFileSync(modpackConfigPath, 'utf8')); } catch { modpackConfig = null; }
+    }
     if (loaderType === 'fabric') {
-      const fabricProfileId = await installFabric(versionNumber, gameRoot, log);
+      const requestedLoader = modpackConfig?.minecraft === versionNumber && modpackConfig.loader === 'fabric'
+        ? modpackConfig.loaderVersion
+        : '';
+      const fabricProfileId = await installFabric(versionNumber, gameRoot, log, requestedLoader, useOffline);
       versionConfig = {
         number: versionNumber,
         type: 'release',
         custom: fabricProfileId
       };
     } else if (loaderType === 'forge') {
-      const forgeProfileId = await installForgeFromJar(forgeJarPath, gameRoot, javaBin, log);
+      const cachedForgeProfile = useOffline ? findCachedForgeProfile(gameRoot, versionNumber) : null;
+      const forgeProfileId = cachedForgeProfile || await installForgeFromJar(forgeJarPath, gameRoot, javaBin, log);
+      if (cachedForgeProfile) log(`[FORGE] Çevrimdışı önbellekteki profil kullanılıyor: ${cachedForgeProfile}`);
       versionConfig = {
         number: versionNumber,
         type: 'release',

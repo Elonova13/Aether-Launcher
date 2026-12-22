@@ -851,14 +851,11 @@
           <svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
           Oyna
         </button>
-        <button class="nav-item" data-tab="modsTab">
-          <svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>
-          Modlar
-        </button>
-        <button class="nav-item" data-tab="resourcepacksTab">
-          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M3 15l5-5 4 4 3-3 6 6"></path><circle cx="8.5" cy="8.5" r="1.5"></circle></svg>
-          Kaynak Paketleri
-        </button>
+        <div class="nav-label" style="margin-top: 8px;">Modrinth</div>
+        <button class="nav-item nav-sub-item" data-tab="modsTab">Mods</button>
+        <button class="nav-item nav-sub-item" data-tab="resourcepacksTab">Resource Packs</button>
+        <button class="nav-item nav-sub-item" data-tab="modpacksTab">Mod Packs</button>
+        <button class="nav-item nav-sub-item" data-tab="shadersTab">Shaders</button>
         <button class="nav-item" data-tab="customizationTab">
           <svg viewBox="0 0 24 24"><path d="M20 7l-4-3-2 2h-4L8 4 4 7l3 4v9h10v-9l3-4z"></path><path d="M9 6l3 3 3-3"></path></svg>
           Özelleştirme
@@ -1041,6 +1038,22 @@
         </div>
       </section>
 
+      <section class="tab-view" id="modpacksTab">
+        <div class="section-header"><div><div class="section-title">Mod Packs</div><div class="section-sub">Modrinth'te modpack ara ve aktif instance'a kur.</div></div></div>
+        <div class="panel" style="flex: 1; min-height: 0;">
+          <div class="search-bar"><input type="text" id="modpackSearchInput" placeholder="Modpack ara..."><button class="secondary-btn" id="modpackSearchBtn">Ara</button></div>
+          <div class="mod-list" id="modpackResults" style="flex: 1;"><div style="color: var(--text-secondary); font-size: 13px;">Popüler modpack'ler yükleniyor...</div></div>
+        </div>
+      </section>
+
+      <section class="tab-view" id="shadersTab">
+        <div class="section-header"><div><div class="section-title">Shaders</div><div class="section-sub">Modrinth'te shader ara ve aktif instance'a kur.</div></div></div>
+        <div class="panel" style="flex: 1; min-height: 0;">
+          <div class="search-bar"><input type="text" id="shaderSearchInput" placeholder="Shader ara..."><button class="secondary-btn" id="shaderSearchBtn">Ara</button></div>
+          <div class="mod-list" id="shaderResults" style="flex: 1;"><div style="color: var(--text-secondary); font-size: 13px;">Popüler shader'lar yükleniyor...</div></div>
+        </div>
+      </section>
+
       <section class="tab-view" id="customizationTab">
         <div class="section-header">
           <div>
@@ -1182,6 +1195,7 @@
     const tabViews = document.querySelectorAll('.tab-view');
     let modrinthLoadedOnce = false;
     let resourcePacksLoadedOnce = false;
+    const extraModrinthLoaded = new Set();
 
     function switchTab(tabId) {
       navItems.forEach((btn) => btn.classList.toggle('active', btn.dataset.tab === tabId));
@@ -1203,6 +1217,11 @@
           searchResourcePacks();
         } else {
           refreshResourcePackInstallButtons();
+        }
+      } else if (tabId === 'modpacksTab' || tabId === 'shadersTab') {
+        if (!extraModrinthLoaded.has(tabId)) {
+          extraModrinthLoaded.add(tabId);
+          searchExtraModrinth(tabId === 'modpacksTab' ? 'modpack' : 'shader');
         }
       } else if (tabId === 'customizationTab') {
         refreshCustomizations();
@@ -1846,6 +1865,88 @@
       });
     }
 
+    async function searchExtraModrinth(projectType) {
+      const isModpack = projectType === 'modpack';
+      const input = document.getElementById(isModpack ? 'modpackSearchInput' : 'shaderSearchInput');
+      const results = document.getElementById(isModpack ? 'modpackResults' : 'shaderResults');
+      const query = input.value.trim();
+      const version = versionInput.value.trim() || '1.21.4';
+      results.innerHTML = '<div style="color: var(--text-secondary); font-size: 13px;">Modrinth aranıyor...</div>';
+      const response = await ipcRenderer.invoke('search-modrinth', { query, version, projectType });
+      if (!response.success) {
+        results.innerHTML = `<div style="color: #f87171; font-size: 13px;">Arama hatası: ${response.error}</div>`;
+        return;
+      }
+      results.innerHTML = '';
+      if (!response.hits?.length) {
+        results.innerHTML = '<div style="color: var(--text-secondary); font-size: 13px;">Eşleşen içerik bulunamadı.</div>';
+        return;
+      }
+      response.hits.forEach((project) => {
+        const card = document.createElement('div');
+        card.className = 'mod-card';
+        const left = document.createElement('div');
+        left.className = 'mod-left';
+        const icon = project.iconUrl ? document.createElement('img') : document.createElement('div');
+        icon.className = 'mod-icon';
+        if (project.iconUrl) { icon.src = project.iconUrl; icon.alt = ''; }
+        else icon.textContent = (project.title || '?').charAt(0).toUpperCase();
+        const info = document.createElement('div');
+        info.className = 'mod-info';
+        const titleRow = document.createElement('div');
+        titleRow.className = 'mod-title-row';
+        const title = document.createElement('span');
+        title.className = 'mod-title';
+        title.textContent = project.title || 'İsimsiz proje';
+        const meta = document.createElement('span');
+        meta.className = 'mod-meta';
+        meta.textContent = `${project.author || 'Modrinth'} · ${formatDownloads(project.downloads)} indirme`;
+        titleRow.append(title, meta);
+        const description = document.createElement('div');
+        description.className = 'mod-desc';
+        description.textContent = project.description || '';
+        info.append(titleRow, description);
+        left.append(icon, info);
+        const button = document.createElement('button');
+        button.className = 'install-btn';
+        button.textContent = isModpack ? 'Modpack Kur' : 'Shader Kur';
+        button.addEventListener('click', async () => {
+          button.disabled = true;
+          button.textContent = 'İndiriliyor...';
+          const installed = await ipcRenderer.invoke('install-modrinth-asset', {
+            projectId: project.projectId, title: project.title, projectType, version
+          });
+          if (installed.success) {
+            button.textContent = 'Kuruldu';
+            if (isModpack) {
+              const options = Array.from(versionInput.options).map((option) => option.value);
+              populateMinecraftVersions(options.concat(installed.minecraft), installed.minecraft);
+              setLoader(installed.loader);
+              statusText.textContent = installed.loader === 'forge'
+                ? `${project.title} kuruldu. ${installed.minecraft} Forge seçildi; çalıştırmadan önce Forge installer seçmelisin.`
+                : `${project.title} kuruldu. ${installed.minecraft} Fabric ${installed.loaderVersion} seçildi.`;
+            } else statusText.textContent = `Shader kuruldu: ${installed.filename}`;
+          } else {
+            button.disabled = false;
+            button.textContent = 'Tekrar Dene';
+            statusText.textContent = `Kurulum hatası: ${installed.error}`;
+            appendLog(`[MODRINTH-HATA] ${installed.error}`);
+          }
+        });
+        card.append(left, button);
+        results.appendChild(card);
+      });
+    }
+
+    document.getElementById('modpackSearchBtn').addEventListener('click', () => searchExtraModrinth('modpack'));
+    document.getElementById('modpackSearchInput').addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') searchExtraModrinth('modpack');
+    });
+    document.getElementById('shaderSearchBtn').addEventListener('click', () => searchExtraModrinth('shader'));
+    document.getElementById('shaderSearchInput').addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') searchExtraModrinth('shader');
+    });
+
     async function loadResourcePacks() {
       const packs = await ipcRenderer.invoke('list-resourcepacks');
       if (!packs || packs.length === 0) {
@@ -1943,6 +2044,12 @@
       const offlineMode = offlineCheck.checked;
       const offlineUsername = offlineUserInput.value.trim();
       const forgeJarPath = forgeJarInput.files && forgeJarInput.files[0] ? forgeJarInput.files[0].path : '';
+
+      if (offlineMode && !/^[A-Za-z0-9_]{1,16}$/.test(offlineUsername)) {
+        statusText.textContent = 'Çevrimdışı oyuncu adı 1-16 karakter olmalı; harf, sayı ve _ kullan.';
+        offlineUserInput.focus();
+        return;
+      }
 
       saveSettings();
       progressFill.style.width = '0%';

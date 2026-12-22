@@ -1,6 +1,6 @@
 {
   "name": "aether-launcher",
-  "version": "1.0.10",
+  "version": "1.0.12",
   "description": "Custom Minecraft Launcher",
   "author": "Elonova",
   "main": "main.js",
@@ -11,7 +11,7 @@
   "build": {
     "appId": "com.elonova.aetherlauncher",
     "productName": "Aether Launcher",
-    "artifactName": "Aether-Launcher-Setup-${version}.${ext}",
+    "artifactName": "v${version}-Aether-Launcher.${ext}",
     "directories": {
       "output": "dist"
     },
@@ -36,6 +36,7 @@
     }
   },
   "dependencies": {
+    "adm-zip": "^0.4.16",
     "electron-updater": "^6.8.11",
     "minecraft-launcher-core": "*",
     "msmc": "^5.0.0"
