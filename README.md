@@ -12,10 +12,13 @@ Minecraft Java Edition için geliştirilen Aether Launcher; oyun profillerini y�
 - Mod, kaynak paketi, modpack ve shader içeriklerini aktif instance'a kurma
 - Instance ve oyuncu profiline özel skin ve cape ayarları
 - Yeni sürümleri uygulama içinden denetleme ve güncelleme
+- Minecraft sürümüne uygun Java'yı seçme ve eksik Java çalışma ortamını otomatik kurma
 
 ## Çevrimdışı kullanım
 
 Oyun ekranında **Çevrimdışı Oturum** seçeneğini açıp geçerli bir oyuncu adı gir. Minecraft ve seçilen modloader için gerekli oyun dosyaları daha önce ilgili instance'a indirilmiş olmalıdır. İlk oyun veya modloader kurulumu internet bağlantısı gerektirir. Daha önce kurulmuş Fabric ve Forge profilleri çevrimdışıyken yeniden kullanılabilir.
+
+Launcher, seçilen Minecraft sürümüne uygun Java'yı bulur. Uygun Java bilgisayarda yoksa Windows'ta çalışma ortamını otomatik indirip kurar; ilk kurulum için internet gerekir.
 
 ## İndirme
 

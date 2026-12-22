@@ -10,7 +10,7 @@ const { autoUpdater } = require('electron-updater');
 
 let mainWindow;
 let currentAuth = null;
-let cachedJava21 = undefined;
+const cachedJavaByMajor = new Map();
 let activeInstanceId = null;
 let minecraftVersionsCache = null;
 let activeGameProcess = null;
@@ -338,11 +338,8 @@ function getCustomizationTextures(gameRoot, playerName) {
   return textureData;
 }
 
-function findJava21() {
-  if (cachedJava21 !== undefined) {
-    return cachedJava21;
-  }
-
+function findJava(major) {
+  if (cachedJavaByMajor.has(major)) return cachedJavaByMajor.get(major);
   const candidates = [];
 
   if (process.platform === 'win32') {
@@ -361,7 +358,7 @@ function findJava21() {
         const entries = fs.readdirSync(rootDir, { withFileTypes: true });
         for (const entry of entries) {
           if (!entry.isDirectory()) continue;
-          if (entry.name.toLowerCase().includes('21')) {
+          if (new RegExp(`(?:^|[^0-9])${major}(?:[^0-9]|$)`).test(entry.name)) {
             const javawPath = path.join(rootDir, entry.name, 'bin', 'javaw.exe');
             const javaPath = path.join(rootDir, entry.name, 'bin', 'java.exe');
             if (fs.existsSync(javawPath)) candidates.push(javawPath);
@@ -377,7 +374,7 @@ function findJava21() {
       try {
         const entries = fs.readdirSync(rootDir, { withFileTypes: true });
         for (const entry of entries) {
-          if (entry.name.includes('21')) {
+          if (new RegExp(`(?:^|[^0-9])${major}(?:[^0-9]|$)`).test(entry.name)) {
             const binPath = path.join(rootDir, entry.name, 'bin', 'java');
             if (fs.existsSync(binPath)) candidates.push(binPath);
           }
@@ -386,19 +383,74 @@ function findJava21() {
     }
   }
 
-  cachedJava21 = candidates.length > 0 ? candidates[0] : null;
-  return cachedJava21;
+  const result = candidates.length > 0 ? candidates[0] : null;
+  cachedJavaByMajor.set(major, result);
+  return result;
 }
 
-function getJavaExecutable(detectedJava21) {
-  if (detectedJava21) {
-    if (detectedJava21.endsWith('javaw.exe')) {
-      const exeCandidate = detectedJava21.replace(/javaw\.exe$/i, 'java.exe');
+function getJavaExecutable(detectedJava) {
+  if (detectedJava) {
+    if (detectedJava.endsWith('javaw.exe')) {
+      const exeCandidate = detectedJava.replace(/javaw\.exe$/i, 'java.exe');
       if (fs.existsSync(exeCandidate)) return exeCandidate;
     }
-    return detectedJava21;
+    return detectedJava;
   }
   return process.platform === 'win32' ? 'java.exe' : 'java';
+}
+
+function requiredJavaMajor(mcVersion) {
+  const parts = String(mcVersion).split('.').map(Number);
+  if (parts[0] >= 26) return 25;
+  if (parts[0] === 25) return 21;
+  if (parts[0] > 1) return 21;
+  const [major = 1, minor = 0, patch = 0] = parts;
+  if (major > 1 || (major === 1 && minor > 20) || (major === 1 && minor === 20 && patch >= 5)) return 21;
+  if (major === 1 && minor >= 18) return 17;
+  if (major === 1 && minor === 17) return 16;
+  return 8;
+}
+
+async function ensureJavaRuntime(major, log) {
+  const systemJava = findJava(major);
+  if (systemJava) return systemJava;
+
+  const runtimeRoot = path.join(app.getPath('userData'), 'runtimes', `java-${major}`);
+  const javaExe = process.platform === 'win32' ? 'javaw.exe' : 'java';
+  const existing = path.join(runtimeRoot, 'bin', javaExe);
+  if (fs.existsSync(existing)) {
+    cachedJavaByMajor.set(major, existing);
+    return existing;
+  }
+  if (process.platform !== 'win32') throw new Error(`Java ${major} bulunamadı. Bu launcher Java'yı otomatik kurmayı Windows'ta destekliyor.`);
+
+  log(`[JAVA] Java ${major} bulunamadı; uyumlu Java çalışma ortamı indiriliyor...`);
+  const apiUrl = `https://api.adoptium.net/v3/binary/latest/${major}/ga/windows/x64/jre/hotspot/normal/eclipse?project=jdk`;
+  const response = await fetch(apiUrl, { headers: MODRINTH_HEADERS, redirect: 'follow' });
+  if (!response.ok) throw new Error(`Java ${major} indirilemedi: HTTP ${response.status}`);
+  const archiveBuffer = Buffer.from(await response.arrayBuffer());
+  if (archiveBuffer.length > 512 * 1024 * 1024) throw new Error('Java kurulum dosyası beklenenden büyük.');
+
+  const stagingRoot = `${runtimeRoot}.installing-${process.pid}`;
+  fs.rmSync(stagingRoot, { recursive: true, force: true });
+  fs.mkdirSync(stagingRoot, { recursive: true });
+  try {
+    new AdmZip(archiveBuffer).extractAllTo(stagingRoot, true);
+    const extractedDir = fs.readdirSync(stagingRoot, { withFileTypes: true }).find((entry) => entry.isDirectory());
+    if (!extractedDir) throw new Error('Java arşivinde çalışma ortamı bulunamadı.');
+    const extractedJava = path.join(stagingRoot, extractedDir.name, 'bin', javaExe);
+    if (!fs.existsSync(extractedJava)) throw new Error(`İndirilen Java ${major} arşivinde ${javaExe} yok.`);
+    fs.rmSync(runtimeRoot, { recursive: true, force: true });
+    fs.mkdirSync(path.dirname(runtimeRoot), { recursive: true });
+    fs.renameSync(path.join(stagingRoot, extractedDir.name), runtimeRoot);
+  } finally {
+    fs.rmSync(stagingRoot, { recursive: true, force: true });
+  }
+
+  const installedJava = path.join(runtimeRoot, 'bin', javaExe);
+  cachedJavaByMajor.set(major, installedJava);
+  log(`[JAVA] Java ${major} hazır: ${installedJava}`);
+  return installedJava;
 }
 
 async function installFabric(mcVersion, gameRoot, log, requestedLoaderVersion = '', offline = false) {
@@ -593,7 +645,7 @@ app.whenReady().then(() => {
   createWindow();
   setImmediate(() => {
     getGameRoot();
-    findJava21();
+    findJava(21);
   });
   startUpdateCheck();
 
@@ -1220,13 +1272,17 @@ ipcMain.on('launch-game', async (event, options = {}) => {
     setState('idle');
     return;
   }
-  const detectedJava21 = findJava21();
-  const javaBin = getJavaExecutable(detectedJava21);
-
-  if (detectedJava21) {
-    log(`[LAUNCHER] Java 21 seçildi: ${detectedJava21}`);
-  } else {
-    log('[UYARI] Java 21 bulunamadı; sistem varsayılan Java denenecek.');
+  const javaMajor = requiredJavaMajor(versionNumber);
+  let detectedJava;
+  let javaBin;
+  try {
+    detectedJava = await ensureJavaRuntime(javaMajor, log);
+    javaBin = getJavaExecutable(detectedJava);
+    log(`[LAUNCHER] Minecraft ${versionNumber} için Java ${javaMajor} seçildi: ${detectedJava}`);
+  } catch (err) {
+    log(`[HATA] Gerekli Java ${javaMajor} hazırlanamadı: ${err.message}`);
+    setState('idle');
+    return;
   }
 
   let versionConfig = {
@@ -1279,8 +1335,8 @@ ipcMain.on('launch-game', async (event, options = {}) => {
     }
   };
 
-  if (detectedJava21) {
-    launchOptions.javaPath = detectedJava21;
+  if (detectedJava) {
+    launchOptions.javaPath = detectedJava;
   }
 
   launcher.on('progress', (e) => {
