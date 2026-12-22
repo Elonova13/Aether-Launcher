@@ -402,58 +402,51 @@ function getJavaExecutable(detectedJava21) {
 }
 
 async function installFabric(mcVersion, gameRoot, log, requestedLoaderVersion = '', offline = false) {
-  if (offline) {
-    const versionsDir = path.join(gameRoot, 'versions');
-    if (fs.existsSync(versionsDir)) {
-      const expectedId = requestedLoaderVersion
-        ? `fabric-loader-${requestedLoaderVersion}-${mcVersion}`
-        : '';
-      const cachedId = expectedId && fs.existsSync(path.join(versionsDir, expectedId, `${expectedId}.json`))
-        ? expectedId
-        : fs.readdirSync(versionsDir).find((name) =>
-          name.startsWith('fabric-loader-') && name.endsWith(`-${mcVersion}`) &&
-          fs.existsSync(path.join(versionsDir, name, `${name}.json`))
-        );
-      if (cachedId) {
-        log(`[FABRIC] Çevrimdışı önbellekteki profil kullanılıyor: ${cachedId}`);
-        return cachedId;
-      }
+  const versionsDir = path.join(gameRoot, 'versions');
+  const findCachedProfile = () => {
+    if (!fs.existsSync(versionsDir)) return null;
+    const expectedId = requestedLoaderVersion
+      ? `fabric-loader-${requestedLoaderVersion}-${mcVersion}`
+      : '';
+    if (expectedId && fs.existsSync(path.join(versionsDir, expectedId, `${expectedId}.json`))) return expectedId;
+    return requestedLoaderVersion ? null : fs.readdirSync(versionsDir).find((name) =>
+      name.startsWith('fabric-loader-') && name.endsWith(`-${mcVersion}`) &&
+      fs.existsSync(path.join(versionsDir, name, `${name}.json`))
+    ) || null;
+  };
+
+  try {
+    const loadersRes = await fetch(`https://meta.fabricmc.net/v2/versions/loader/${encodeURIComponent(mcVersion)}`);
+    if (!loadersRes.ok) throw new Error(`Fabric loader listesi alınamadı (${mcVersion}): HTTP ${loadersRes.status}`);
+    const loaders = await loadersRes.json();
+    if (!Array.isArray(loaders) || loaders.length === 0) throw new Error(`${mcVersion} sürümü için Fabric loader bulunamadı.`);
+
+    const chosenEntry = requestedLoaderVersion
+      ? loaders.find((item) => item.loader?.version === requestedLoaderVersion)
+      : (loaders.find((item) => item.loader?.stable) || loaders[0]);
+    if (!chosenEntry) throw new Error(`Fabric loader ${requestedLoaderVersion} bulunamadı.`);
+    const chosenLoader = chosenEntry.loader.version;
+    const profileUrl = `https://meta.fabricmc.net/v2/versions/loader/${encodeURIComponent(mcVersion)}/${encodeURIComponent(chosenLoader)}/profile/json`;
+    log(`[FABRIC] Loader ${chosenLoader} profili indiriliyor...`);
+    const profileRes = await fetch(profileUrl);
+    if (!profileRes.ok) throw new Error(`Fabric profil JSON indirilemedi: HTTP ${profileRes.status}`);
+
+    const profileJson = await profileRes.json();
+    const profileId = profileJson.id || `fabric-loader-${chosenLoader}-${mcVersion}`;
+    const versionDir = path.join(versionsDir, profileId);
+    fs.mkdirSync(versionDir, { recursive: true });
+    fs.writeFileSync(path.join(versionDir, `${profileId}.json`), JSON.stringify(profileJson, null, 2), 'utf8');
+    log(`[FABRIC] Profil hazır: ${profileId}`);
+    return profileId;
+  } catch (err) {
+    const cachedId = findCachedProfile();
+    if (cachedId) {
+      log(`[FABRIC] İnternet üzerinden profil alınamadı; önbellekteki profil kullanılıyor: ${cachedId}`);
+      return cachedId;
     }
-    throw new Error(`${mcVersion} Fabric profili bu instance'ta yüklü değil. İlk kurulum için internete bağlan.`);
+    const suffix = offline ? ' İnternet bağlantısını kontrol et.' : '';
+    throw new Error(`${err.message}${suffix}`);
   }
-
-  const loadersRes = await fetch(`https://meta.fabricmc.net/v2/versions/loader/${encodeURIComponent(mcVersion)}`);
-  if (!loadersRes.ok) {
-    throw new Error(`Fabric loader listesi alınamadı (${mcVersion}): HTTP ${loadersRes.status}`);
-  }
-  const loaders = await loadersRes.json();
-  if (!Array.isArray(loaders) || loaders.length === 0) {
-    throw new Error(`${mcVersion} sürümü için Fabric loader bulunamadı.`);
-  }
-
-  const chosenEntry = requestedLoaderVersion
-    ? loaders.find((item) => item.loader?.version === requestedLoaderVersion)
-    : (loaders.find((item) => item.loader?.stable) || loaders[0]);
-  if (!chosenEntry) throw new Error(`Fabric loader ${requestedLoaderVersion} bulunamadı.`);
-  const chosenLoader = chosenEntry.loader.version;
-  const profileUrl = `https://meta.fabricmc.net/v2/versions/loader/${encodeURIComponent(mcVersion)}/${encodeURIComponent(chosenLoader)}/profile/json`;
-
-  log(`[FABRIC] Loader ${chosenLoader} profili indiriliyor...`);
-  const profileRes = await fetch(profileUrl);
-  if (!profileRes.ok) {
-    throw new Error(`Fabric profil JSON indirilemedi: HTTP ${profileRes.status}`);
-  }
-
-  const profileJson = await profileRes.json();
-  const profileId = profileJson.id || `fabric-loader-${chosenLoader}-${mcVersion}`;
-  const versionDir = path.join(gameRoot, 'versions', profileId);
-  fs.mkdirSync(versionDir, { recursive: true });
-
-  const profilePath = path.join(versionDir, `${profileId}.json`);
-  fs.writeFileSync(profilePath, JSON.stringify(profileJson, null, 2), 'utf8');
-
-  log(`[FABRIC] Profil hazır: ${profileId}`);
-  return profileId;
 }
 
 function installForgeFromJar(installerJarPath, gameRoot, javaBin, log) {
