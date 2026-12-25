@@ -1,6 +1,6 @@
 {
   "name": "aether-launcher",
-  "version": "1.0.15",
+  "version": "1.0.16",
   "description": "Minecraft Java Edition için özelleştirilebilir masaüstü başlatıcısı",
   "author": "Elonova",
   "main": "main.js",
@@ -22,9 +22,11 @@
     ],
     "win": {
       "target": "nsis",
-      "signAndEditExecutable": false
+      "icon": "assets/aether-icon.ico"
     },
     "nsis": {
+      "installerIcon": "assets/aether-icon.ico",
+      "uninstallerIcon": "assets/aether-icon.ico",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
     },

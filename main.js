@@ -51,7 +51,8 @@ function validateLauncherSettings(settings) {
     ram: settings.ram,
     offlineMode: settings.offlineMode,
     offlineUsername: settings.offlineUsername,
-    loader: settings.loader
+    loader: settings.loader,
+    theme: ['emerald', 'blue', 'purple', 'red'].includes(settings.theme) ? settings.theme : 'emerald'
   };
 }
 
@@ -565,6 +566,7 @@ function findCachedForgeProfile(gameRoot, mcVersion) {
 
 function createWindow() {
   mainWindow = new BrowserWindow({
+    icon: path.join(__dirname, 'assets', 'aether-icon.ico'),
     width: 1040,
     height: 680,
     minWidth: 960,

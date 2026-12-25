@@ -16,9 +16,23 @@
       --text-muted: #5b667a;
       --accent: #10b981;
       --accent-hover: #059669;
+      --accent-rgb: 16, 185, 129;
       --accent-ms: #2563eb;
       --accent-ms-hover: #1d4ed8;
       --danger: #ef4444;
+    }
+
+    :root[data-theme="blue"] {
+      --bg-base: #0c111b; --bg-sidebar: #101827; --bg-surface: #162133; --bg-elevated: #1d2b41;
+      --border: #283b55; --border-focus: #60a5fa; --accent: #3b82f6; --accent-hover: #2563eb; --accent-rgb: 59, 130, 246;
+    }
+    :root[data-theme="purple"] {
+      --bg-base: #120e1b; --bg-sidebar: #181224; --bg-surface: #211930; --bg-elevated: #2b2140;
+      --border: #392c50; --border-focus: #c084fc; --accent: #a855f7; --accent-hover: #9333ea; --accent-rgb: 168, 85, 247;
+    }
+    :root[data-theme="red"] {
+      --bg-base: #190e13; --bg-sidebar: #211218; --bg-surface: #2b1921; --bg-elevated: #38212b;
+      --border: #4b2b37; --border-focus: #fb7185; --accent: #f43f5e; --accent-hover: #e11d48; --accent-rgb: 244, 63, 94;
     }
 
     * {
@@ -62,10 +76,8 @@
     }
 
     .brand-dot {
-      width: 9px;
-      height: 9px;
-      border-radius: 2px;
-      background: var(--accent);
+      width: 22px;
+      height: 22px;
     }
 
     .window-controls {
@@ -497,7 +509,7 @@
     }
 
     .switch input:checked + .slider {
-      background: rgba(16, 185, 129, 0.2);
+      background: rgba(var(--accent-rgb), 0.2);
       border-color: var(--accent);
     }
 
@@ -567,7 +579,7 @@
 
     .page-btn.active {
       color: var(--text-primary);
-      background: rgba(16, 185, 129, 0.16);
+      background: rgba(var(--accent-rgb), 0.16);
       border-color: var(--accent);
     }
 
@@ -857,7 +869,7 @@
   <!-- Üst Başlık Çubuğu -->
   <div class="titlebar">
     <div class="brand">
-      <span class="brand-dot"></span>
+      <img class="brand-dot" src="assets/aether-icon.png" alt="">
       <span>AETHER LAUNCHER</span>
     </div>
     <div class="window-controls">
@@ -1103,6 +1115,18 @@
           <div>
             <div class="section-title">Özelleştirme</div>
             <div class="section-sub" id="customizationPlayer">Aktif oyuncu için skin ve cape ayarla.</div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="field">
+            <label for="themeSelect">Launcher Teması</label>
+            <select id="themeSelect">
+              <option value="emerald">Zümrüt</option>
+              <option value="blue">Mavi</option>
+              <option value="purple">Mor</option>
+              <option value="red">Kırmızı</option>
+            </select>
           </div>
         </div>
 
@@ -1425,6 +1449,7 @@
       if (saved.ram) ramInput.value = saved.ram;
       if (saved.offlineUsername) offlineUserInput.value = saved.offlineUsername;
       if (typeof saved.offlineMode === 'boolean') offlineCheck.checked = saved.offlineMode;
+      applyTheme(saved.theme || 'emerald');
       if (['vanilla', 'fabric', 'forge'].includes(saved.loader)) setLoader(saved.loader, false);
       updateAccountUI(false);
       updateModFilterBadge();
@@ -1437,9 +1462,21 @@
         ram: ramInput.value,
         offlineMode: offlineCheck.checked,
         offlineUsername: offlineUserInput.value.trim(),
-        loader: selectedLoader
+        loader: selectedLoader,
+        theme: document.getElementById('themeSelect').value
       });
     }
+
+    function applyTheme(theme) {
+      const selected = ['emerald', 'blue', 'purple', 'red'].includes(theme) ? theme : 'emerald';
+      document.documentElement.dataset.theme = selected;
+      document.getElementById('themeSelect').value = selected;
+    }
+
+    document.getElementById('themeSelect').addEventListener('change', (event) => {
+      applyTheme(event.target.value);
+      saveSettings();
+    });
 
     function setLoader(loader, shouldSave = true) {
       selectedLoader = loader;

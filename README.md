@@ -12,6 +12,7 @@ Minecraft Java Edition için geliştirilen Aether Launcher; oyun profillerini y�
 - Mod, kaynak paketi, modpack ve shader içeriklerini aktif instance'a kurma
 - Instance ve oyuncu profiline özel skin ve cape ayarları
 - Yeni sürümleri uygulama içinden denetleme ve güncelleme
+- Zümrüt, mavi, mor ve kırmızı tema seçenekleri ile özel Aether simgesi
 - Minecraft sürümüne uygun Java'yı seçme ve eksik Java çalışma ortamını otomatik kurma
 
 ## Çevrimdışı kullanım
